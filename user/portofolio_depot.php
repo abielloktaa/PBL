@@ -101,7 +101,7 @@ $result_produk = mysqli_query($koneksi, $query_produk);
                 <a href="detail_produk.php?id=<?= $row['id_product']; ?>" class="block bg-white p-3 rounded-2xl shadow-soft hover:shadow-pop transition-all group border border-gray-400">
                     <div class="h-28 md:h-32 bg-gray-50 rounded-xl mb-3 flex items-center justify-center overflow-hidden border border-gray-300">
                         <?php if (!empty($row['img']) && strpos($row['img'], 'dummy') === false && strpos($row['img'], 'img_produk') !== false) { ?>
-                            <img src="../agent/<?= $row['img']; ?>" class="w-full h-full object-cover group-hover:scale-110 transition-transform" alt="<?= $row['name_product']; ?>">
+                            <img src="../poto/<?= $row['img']; ?>" class="w-full h-full object-cover group-hover:scale-110 transition-transform" alt="<?= $row['name_product']; ?>">
                         <?php } else { ?>
                             <i class="fa-solid fa-droplet text-secondary text-4xl opacity-50 group-hover:scale-110 transition-transform"></i>
                         <?php } ?>
