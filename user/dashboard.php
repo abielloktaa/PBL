@@ -56,7 +56,7 @@ if (isset($_GET['pesan']) && $_GET['pesan'] == 'login_berhasil') {
             </div>
 
             <div class="z-10 md:w-1/2 flex justify-center mt-6 md:mt-0 relative">
-                <img src="http://localhost/pbl/poto/galon.png" class="w-56 md:w-96 object-contain drop-shadow-2xl" alt="Galon">
+                <img src="http://localhost/poto/galon.png" class="w-56 md:w-96 object-contain drop-shadow-2xl" alt="Galon">
             </div>
             <div class="absolute top-0 right-0 w-64 h-64 bg-white/40 rounded-full blur-3xl -mr-20 -mt-20"></div>
             <div class="absolute bottom-0 left-0 w-40 h-40 bg-support/30 rounded-full blur-2xl -ml-10 -mb-10"></div>

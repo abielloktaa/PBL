@@ -89,14 +89,6 @@ if (!$produk) {
                             <span class="font-bold text-gray-700">GalonKu Pusat</span>
                         <?php } ?>
                         
-                        <!-- FITUR HUBUNGI AGENT -->
-                        <?php if (!empty($produk['agent_hp'])) { ?>
-                            <a href="https://wa.me/62<?= preg_replace('/^0/', '', $produk['agent_hp']); ?>?text=Halo%20<?= urlencode($produk['agent_name']); ?>,%20saya%20tertarik%20dengan%20produk%20<?= urlencode($produk['name_product']); ?>" 
-                               target="_blank" 
-                               class="ml-auto bg-green-100 text-green-700 hover:bg-green-200 border border-green-200 px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1">
-                                <i class="fa-brands fa-whatsapp"></i> Chat
-                            </a>
-                        <?php } ?>
                     </div>
 
                     <div class="border-t-2 border-dashed border-gray-200 py-4 mb-4">

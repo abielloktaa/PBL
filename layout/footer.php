@@ -5,7 +5,7 @@
             
             <!-- Kiri: Logo & Deskripsi -->
             <div class="text-center md:text-left md:w-1/3">
-                <a href="/pbl/user/dashboard.php" class="text-2xl font-extrabold text-primary tracking-tight">
+                <a href="/user/dashboard.php" class="text-2xl font-extrabold text-primary tracking-tight">
                     Galon<span class="text-secondary">ku</span>
                 </a>
                 <p class="text-sm text-gray-500 mt-2 max-w-xs mx-auto md:mx-0">
@@ -18,9 +18,9 @@
                 <div>
                     <h3 class="text-sm font-bold text-primary mb-3">Menu Cepat</h3>
                     <ul class="space-y-2 text-sm text-gray-500">
-                        <li><a href="/pbl/user/katalog.php" class="hover:text-secondary transition">Katalog Produk</a></li>
-                        <li><a href="/pbl/user/riwayat.php" class="hover:text-secondary transition">Riwayat Belanja</a></li>
-                        <li><a href="/pbl/user/profile.php" class="hover:text-secondary transition">Profil Saya</a></li>
+                        <li><a href="/user/katalog.php" class="hover:text-secondary transition">Katalog Produk</a></li>
+                        <li><a href="/user/riwayat.php" class="hover:text-secondary transition">Riwayat Belanja</a></li>
+                        <li><a href="/user/profile.php" class="hover:text-secondary transition">Profil Saya</a></li>
                     </ul>
                 </div>
                 <div>
