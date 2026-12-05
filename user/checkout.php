@@ -24,47 +24,71 @@ $total_bayar = 0;
 // PROSES CHECKOUT (Jika tombol Konfirmasi diklik)
 // ==========================================
 if (isset($_POST['proses_checkout'])) {
-    
-    // 1. Hitung total belanja dari session keranjang
+    // 1. VALIDASI STOK TERLEBIH DAHULU
     foreach ($_SESSION['keranjang'] as $id_produk => $qty) {
-        $q_prod = mysqli_query($koneksi, "SELECT price FROM product WHERE id_product = '$id_produk'");
-        $d_prod = mysqli_fetch_assoc($q_prod);
-        $total_bayar += ($d_prod['price'] * $qty);
+        $stmt_cek = $koneksi->prepare("SELECT stock, price, id_agent FROM product WHERE id_product = ?");
+        $stmt_cek->bind_param("i", $id_produk);
+        $stmt_cek->execute();
+        $d_prod = $stmt_cek->get_result()->fetch_assoc();
+
+        if (!$d_prod) {
+            die("Produk ID $id_produk tidak ditemukan.");
+        }
+        if ($d_prod['stock'] < $qty) {
+            die("Maaf, stok untuk produk ID $id_produk tidak cukup (Sisa: {$d_prod['stock']}).");
+        }
     }
 
-    // Ambil id_agent dari produk pertama di keranjang (asumsi 1 keranjang dari 1 agent)
-    $first_id = array_key_first($_SESSION['keranjang']);
-    $q_agent = mysqli_query($koneksi, "SELECT id_agent FROM product WHERE id_product = '$first_id'");
-    $d_agent = mysqli_fetch_assoc($q_agent);
-    $id_agent = $d_agent['id_agent'];
-
-    // 2. Insert ke tabel `orders`
-    $tgl_order = date('Y-m-d H:i:s');
-    $query_order = "INSERT INTO orders (order_date, total_price, id_user, id_agent) 
-                    VALUES ('$tgl_order', '$total_bayar', '$id_user', '$id_agent')";
-    mysqli_query($koneksi, $query_order);
-    
-    $id_order_baru = mysqli_insert_id($koneksi);
-
-    // 3. Loop isi keranjang: Insert ke `order_detail` & Kurangi Stok `product`
+    // 2. GROUP KERANJANG BERDASARKAN ID_AGENT (1 Order per Agent)
+    $orders_by_agent = [];
     foreach ($_SESSION['keranjang'] as $id_produk => $qty) {
-        $q_prod = mysqli_query($koneksi, "SELECT price FROM product WHERE id_product = '$id_produk'");
-        $d_prod = mysqli_fetch_assoc($q_prod);
-        $subtotal = $d_prod['price'] * $qty;
+        $stmt_prod = $koneksi->prepare("SELECT price, id_agent FROM product WHERE id_product = ?");
+        $stmt_prod->bind_param("i", $id_produk);
+        $stmt_prod->execute();
+        $prod = $stmt_prod->get_result()->fetch_assoc();
 
-        // Insert detail
-        $query_detail = "INSERT INTO order_detail (id_order, id_product, quantity_item, subtotal, status) 
-                         VALUES ('$id_order_baru', '$id_produk', '$qty', '$subtotal', 'MENUNGGU KONFIRMASI AGENT')";
-        mysqli_query($koneksi, $query_detail);
+        $agent_id = $prod['id_agent'];
+        if (!isset($orders_by_agent[$agent_id])) {
+            $orders_by_agent[$agent_id] = ['items' => [], 'total' => 0];
+        }
+        $orders_by_agent[$agent_id]['items'][$id_produk] = $qty;
+        $orders_by_agent[$agent_id]['total'] += ($prod['price'] * $qty);
+    }
 
-        // Kurangi stok produk
-        $query_stok = "UPDATE product SET stock = stock - '$qty' WHERE id_product = '$id_produk'";
-        mysqli_query($koneksi, $query_stok);
+    // 3. BUAT ORDER UNTUK SETIAP AGENT
+    $last_order_id = 0;
+    foreach ($orders_by_agent as $agent_id => $data) {
+        $tgl_order = date('Y-m-d H:i:s');
+        $total_bayar = $data['total'];
+
+        $stmt_order = $koneksi->prepare("INSERT INTO orders (order_date, total_price, id_user, id_agent) VALUES (?, ?, ?, ?)");
+        $stmt_order->bind_param("sdii", $tgl_order, $total_bayar, $id_user, $agent_id);
+        $stmt_order->execute();
+        $last_order_id = $koneksi->insert_id;
+
+        // Insert detail & kurangi stok
+        foreach ($data['items'] as $id_produk => $qty) {
+            $stmt_p = $koneksi->prepare("SELECT price FROM product WHERE id_product = ?");
+            $stmt_p->bind_param("i", $id_produk);
+            $stmt_p->execute();
+            $p = $stmt_p->get_result()->fetch_assoc();
+            $subtotal = $p['price'] * $qty;
+
+            $stmt_detail = $koneksi->prepare("INSERT INTO order_detail (id_order, id_product, quantity_item, subtotal, status) VALUES (?, ?, ?, ?, 'MENUNGGU KONFIRMASI AGENT')");
+            $stmt_detail->bind_param("iiid", $last_order_id, $id_produk, $qty, $subtotal);
+            $stmt_detail->execute();
+
+            $stmt_stok = $koneksi->prepare("UPDATE product SET stock = stock - ? WHERE id_product = ?");
+            $stmt_stok->bind_param("ii", $qty, $id_produk);
+            $stmt_stok->execute();
+        }
     }
 
     // 4. Kosongkan keranjang
     unset($_SESSION['keranjang']);
     $pesan_sukses = true;
+    $id_order_baru = $last_order_id; // Untuk ditampilkan di halaman sukses
+    $total_bayar = array_sum(array_column($orders_by_agent, 'total'));
 }
 ?>
 
@@ -114,7 +138,7 @@ if (isset($_POST['proses_checkout'])) {
                         <?php } ?>
                     </div>
                 </div>
-                
+
                 <div class="bg-gray-50 p-6 border-t-2 border-gray-200 flex justify-between items-center">
                     <div>
                         <p class="text-sm text-gray-500 font-medium">Total Pembayaran</p>
@@ -147,10 +171,10 @@ if (isset($_POST['proses_checkout'])) {
 
                     <div class="bg-gray-50 p-4 rounded-xl border border-gray-200 inline-block mb-4">
                         <!-- Gambar QRIS Dummy menggunakan API generate QR -->
-                        <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=QRIS_DUMMY_GALONKU_<?= $id_order_baru; ?>_<?= $total_bayar; ?>" 
+                        <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=QRIS_DUMMY_GALONKU_<?= $id_order_baru; ?>_<?= $total_bayar; ?>"
                              alt="QRIS Pembayaran" class="w-48 h-48 mix-blend-multiply">
                     </div>
-                    
+
                     <p class="text-xs text-gray-500 mb-6">Scan QRIS ini dengan aplikasi Mobile Banking atau E-Wallet Anda (DANA, OVO, Gopay).</p>
 
                     <div class="border-t border-dashed border-gray-300 pt-6 flex flex-col gap-3">
