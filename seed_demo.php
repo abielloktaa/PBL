@@ -1,6 +1,6 @@
 <?php
 
-include __DIR__ . './koneksi.php';
+include __DIR__ . '/koneksi.php';
 
 $accounts = [
     ['demo_user', 'user123', 1, 'user@demo.test', '0811111111', 'Jl. Demo No. 1', null],
