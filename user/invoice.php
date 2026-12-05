@@ -10,13 +10,15 @@ if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
 $id_user = $_SESSION['id_user'];
 $id_order = $_GET['id'] ?? 0;
 
-$query_order = "SELECT o.*, u.username AS agent_name, u.address AS agent_address, u.depot 
-                FROM orders o JOIN users u ON o.id_agent = u.id_user 
+$query_order = "SELECT o.*, u.username AS agent_name, u.address AS agent_address, u.depot
+                FROM orders o JOIN users u ON o.id_agent = u.id_user
                 WHERE o.id_order = '$id_order' AND o.id_user = '$id_user'";
 $result_order = mysqli_query($koneksi, $query_order);
 $order = mysqli_fetch_assoc($result_order);
 
-if (!$order) { die("Invoice tidak ditemukan."); }
+if (!$order) {
+    die("Invoice tidak ditemukan.");
+}
 
 $query_user = mysqli_query($koneksi, "SELECT * FROM users WHERE id_user = '$id_user'");
 $user = mysqli_fetch_assoc($query_user);
@@ -24,24 +26,38 @@ $user = mysqli_fetch_assoc($query_user);
 
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
     <meta charset="UTF-8">
     <title>Invoice #ORD-<?= $order['id_order']; ?></title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        body { background-color: #f3f4f6; }
+        body {
+            background-color: #f3f4f6;
+        }
+
         @media print {
-            body { background-color: white; }
-            .no-print { display: none !important; }
-            .shadow-lg { box-shadow: none !important; border: 1px solid #e5e7eb; }
+            body {
+                background-color: white;
+            }
+
+            .no-print {
+                display: none !important;
+            }
+
+            .shadow-lg {
+                box-shadow: none !important;
+                border: 1px solid #e5e7eb;
+            }
         }
     </style>
 </head>
+
 <body class="font-sans text-gray-800 antialiased py-10">
 
     <div class="max-w-3xl mx-auto px-4">
-        
+
         <!-- Tombol Aksi -->
         <div class="no-print flex justify-between items-center mb-6">
             <a href="detail_pesanan.php?id=<?= $order['id_order']; ?>" class="text-sm font-semibold text-gray-600 hover:text-primary">
@@ -54,7 +70,7 @@ $user = mysqli_fetch_assoc($query_user);
 
         <!-- Kertas Invoice -->
         <div class="bg-white rounded-xl shadow-lg overflow-hidden">
-            
+
             <div class="bg-[#0A3D7A] p-6 md:p-8 text-white flex justify-between items-center">
                 <div>
                     <h1 class="text-2xl font-bold tracking-widest uppercase">Invoice</h1>
@@ -67,24 +83,45 @@ $user = mysqli_fetch_assoc($query_user);
             </div>
 
             <div class="p-6 md:p-8">
-                
+
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
                     <div class="bg-gray-50 p-4 rounded-xl border border-gray-100">
                         <h3 class="text-sm font-bold text-gray-500 mb-3"><i class="fa-solid fa-user text-blue-500 mr-2"></i>Informasi Pembeli</h3>
                         <table class="w-full text-sm">
-                            <tr><td class="text-gray-500 py-1">Nama</td><td class="font-semibold text-right"><?= htmlspecialchars($user['username']); ?></td></tr>
-                            <tr><td class="text-gray-500 py-1">Email</td><td class="font-semibold text-right"><?= htmlspecialchars($user['email']); ?></td></tr>
-                            <tr><td class="text-gray-500 py-1">Nomor HP</td><td class="font-semibold text-right"><?= htmlspecialchars($user['no_hp']); ?></td></tr>
-                            <tr><td class="text-gray-500 py-1">Tanggal</td><td class="font-semibold text-right"><?= date('d M Y', strtotime($order['order_date'])); ?></td></tr>
+                            <tr>
+                                <td class="text-gray-500 py-1">Nama</td>
+                                <td class="font-semibold text-right"><?= htmlspecialchars($user['username']); ?></td>
+                            </tr>
+                            <tr>
+                                <td class="text-gray-500 py-1">Email</td>
+                                <td class="font-semibold text-right"><?= htmlspecialchars($user['email']); ?></td>
+                            </tr>
+                            <tr>
+                                <td class="text-gray-500 py-1">Nomor HP</td>
+                                <td class="font-semibold text-right"><?= htmlspecialchars($user['no_hp']); ?></td>
+                            </tr>
+                            <tr>
+                                <td class="text-gray-500 py-1">Tanggal</td>
+                                <td class="font-semibold text-right"><?= date('d M Y', strtotime($order['order_date'])); ?></td>
+                            </tr>
                         </table>
                     </div>
 
                     <div class="bg-gray-50 p-4 rounded-xl border border-gray-100">
                         <h3 class="text-sm font-bold text-gray-500 mb-3"><i class="fa-solid fa-wallet text-blue-500 mr-2"></i>Informasi Pembayaran</h3>
                         <table class="w-full text-sm">
-                            <tr><td class="text-gray-500 py-1">Metode</td><td class="font-semibold text-right">Bayar di Tempat</td></tr>
-                            <tr><td class="text-gray-500 py-1">Status</td><td class="font-semibold text-green-600 text-right bg-green-100 rounded px-2 inline-block">Lunas</td></tr>
-                            <tr><td class="text-gray-500 py-1">ID Transaksi</td><td class="font-semibold text-right">TRX-<?= time(); ?></td></tr>
+                            <tr>
+                                <td class="text-gray-500 py-1">Metode</td>
+                                <td class="font-semibold text-right">Bayar di Tempat</td>
+                            </tr>
+                            <tr>
+                                <td class="text-gray-500 py-1">Status</td>
+                                <td class="font-semibold text-green-600 text-right bg-green-100 rounded px-2 inline-block">Lunas</td>
+                            </tr>
+                            <tr>
+                                <td class="text-gray-500 py-1">ID Transaksi</td>
+                                <td class="font-semibold text-right">TRX-<?= time(); ?></td>
+                            </tr>
                         </table>
                     </div>
                 </div>
@@ -97,7 +134,7 @@ $user = mysqli_fetch_assoc($query_user);
                         </h3>
                         <span class="bg-blue-100 text-blue-800 text-xs font-bold px-3 py-1 rounded-full"><?= mysqli_num_rows(mysqli_query($koneksi, "SELECT * FROM order_detail WHERE id_order = '$id_order'")); ?> Produk</span>
                     </div>
-                    
+
                     <table class="w-full text-left border-collapse">
                         <thead>
                             <tr class="border-b-2 border-gray-100 text-xs text-gray-400 uppercase">
@@ -109,29 +146,29 @@ $user = mysqli_fetch_assoc($query_user);
                             </tr>
                         </thead>
                         <tbody>
-                            <?php 
+                            <?php
                             $q_detail = mysqli_query($koneksi, "SELECT od.*, p.name_product, p.price, p.img FROM order_detail od JOIN product p ON od.id_product = p.id_product WHERE od.id_order = '$id_order'");
-                            while($item = mysqli_fetch_assoc($q_detail)): 
+                            while ($item = mysqli_fetch_assoc($q_detail)):
                             ?>
-                            <tr class="border-b border-gray-50 hover:bg-gray-50">
-                                <td class="py-4 flex items-center gap-3">
-                                    <div class="w-10 h-10 bg-blue-100 rounded flex items-center justify-center text-blue-500">
-                                        <i class="fa-solid fa-droplet"></i>
-                                    </div>
-                                    <div>
-                                        <p class="font-semibold text-gray-800"><?= htmlspecialchars($item['name_product']); ?></p>
-                                        <p class="text-xs text-gray-500">Depot: <?= htmlspecialchars($order['agent_name']); ?></p>
-                                    </div>
-                                </td>
-                                <td class="py-4 text-center">
-                                    <span class="text-[10px] font-bold px-2 py-1 rounded bg-gray-100 text-gray-600 border border-gray-200">
-                                        <?= $item['status']; ?>
-                                    </span>
-                                </td>
-                                <td class="py-4 text-center text-sm"><?= $item['quantity_item']; ?> item</td>
-                                <td class="py-4 text-right text-sm">Rp <?= number_format($item['price'], 0, ',', '.'); ?></td>
-                                <td class="py-4 text-right font-semibold text-sm">Rp <?= number_format($item['subtotal'], 0, ',', '.'); ?></td>
-                            </tr>
+                                <tr class="border-b border-gray-50 hover:bg-gray-50">
+                                    <td class="py-4 flex items-center gap-3">
+                                        <div class="w-10 h-10 bg-blue-100 rounded flex items-center justify-center text-blue-500">
+                                            <i class="fa-solid fa-droplet"></i>
+                                        </div>
+                                        <div>
+                                            <p class="font-semibold text-gray-800"><?= htmlspecialchars($item['name_product']); ?></p>
+                                            <p class="text-xs text-gray-500">Depot: <?= htmlspecialchars($order['agent_name']); ?></p>
+                                        </div>
+                                    </td>
+                                    <td class="py-4 text-center">
+                                        <span class="text-[10px] font-bold px-2 py-1 rounded bg-gray-100 text-gray-600 border border-gray-200">
+                                            <?= $item['status']; ?>
+                                        </span>
+                                    </td>
+                                    <td class="py-4 text-center text-sm"><?= $item['quantity_item']; ?> item</td>
+                                    <td class="py-4 text-right text-sm">Rp <?= number_format($item['price'], 0, ',', '.'); ?></td>
+                                    <td class="py-4 text-right font-semibold text-sm">Rp <?= number_format($item['subtotal'], 0, ',', '.'); ?></td>
+                                </tr>
                             <?php endwhile; ?>
                         </tbody>
                     </table>
@@ -170,4 +207,5 @@ $user = mysqli_fetch_assoc($query_user);
     </div>
 
 </body>
+
 </html>
