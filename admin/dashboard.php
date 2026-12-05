@@ -81,7 +81,7 @@ $d_orders = mysqli_fetch_assoc($q_orders);
         <div class="bg-white rounded-2xl shadow-sm border-2 border-gray-200 p-8 text-center">
             <h2 class="text-xl font-bold text-primary mb-2">Selamat Datang di Panel Admin</h2>
             <p class="text-gray-500 mb-6">Anda memiliki akses penuh untuk mengelola pengguna dan sistem GalonKu.</p>
-            <a href="users.php" class="inline-block bg-primary text-white px-6 py-3 rounded-xl font-bold hover:bg-secondary transition shadow-md">
+            <a href="datauser.php" class="inline-block bg-primary text-white px-6 py-3 rounded-xl font-bold hover:bg-secondary transition shadow-md">
                 <i class="fa-solid fa-users-gear mr-2"></i> Kelola Pengguna
             </a>
         </div>
