@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Daftar - GalonKu</title>
     <?php include 'layout/assets.php'; ?>
 </head>
+
 <body class="font-sans text-primary antialiased auth-page min-h-screen flex items-center justify-center p-4">
 
     <div class="w-full max-w-5xl bg-white rounded-3xl shadow-card border border-gray-400 overflow-hidden flex flex-col md:flex-row min-h-[650px]">
@@ -25,7 +27,7 @@
                 <h1 class="text-3xl font-bold text-white leading-tight mb-3">Selamat Datang di GalonKu!</h1>
                 <p class="text-white/70 text-sm">Solusi mudah untuk memenuhi kebutuhan galon air dan gas Anda.</p>
             </div>
- 
+
         </div>
 
         <div class="w-full md:w-7/12 bg-white p-8 md:p-12 flex flex-col justify-center overflow-y-auto">
@@ -66,20 +68,19 @@
                             <input type="password" name="password" placeholder="Minimal 6 karakter" class="border border-gray-400 input-clean w-full pl-10 pr-4 py-3 rounded-xl text-sm" required>
                         </div>
                     </div>
-                    
-                      <div>
-                        <label class="block text-sm font-medium text-primary mb-1.5">address</label>
+
+                    <div>
+                        <label class="block text-sm font-medium text-primary mb-1.5">Alamat Lengkap</label>
                         <div class="relative">
-                            <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
-                            <input type="text" name="address" placeholder="Minimal 6 karakter" class="border border-gray-400 input-clean w-full pl-10 pr-4 py-3 rounded-xl text-sm" required>
+                            <i class="fa-solid fa-location-dot absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+                            <input type="text" name="address" placeholder="Jl. Contoh No. 123" class="border border-gray-400 input-clean w-full pl-10 pr-4 py-3 rounded-xl text-sm" required>
                         </div>
                     </div>
-
-                      <div>
-                        <label class="block text-sm font-medium text-primary mb-1.5">depot</label>
+                    <div>
+                        <label class="block text-sm font-medium text-primary mb-1.5">Nama Depot</label>
                         <div class="relative">
-                            <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
-                            <input type="name" name="depot" placeholder="Minimal 6 karakter" class="border border-gray-400 input-clean w-full pl-10 pr-4 py-3 rounded-xl text-sm" required>
+                            <i class="fa-solid fa-store absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+                            <input type="text" name="depot" placeholder="Nama depot Anda" class="border border-gray-400 input-clean w-full pl-10 pr-4 py-3 rounded-xl text-sm" required>
                         </div>
                     </div>
 
@@ -96,4 +97,5 @@
     </div>
 
 </body>
+
 </html>

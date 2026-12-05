@@ -2,7 +2,6 @@
 session_start();
 include __DIR__ . '/../koneksi.php';
 
-// Proteksi Halaman Admin (Role 3)
 if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "3") {
     header("location:../index.php?pesan=akses_ditolak");
     exit();
@@ -12,122 +11,117 @@ $pesan_sukses = false;
 $pesan_error = false;
 $error_msg = "";
 
-// ==========================================
-// 1. PROSES TAMBAH USER/AGENT (CREATE)
-// ==========================================
+// 1. TAMBAH USER
 if (isset($_POST['tambah_user'])) {
-    $username = $_POST['username'];
+    $username = trim($_POST['username']);
     $password = $_POST['password'];
-    $no_hp    = $_POST['no_hp'];
-    $email    = $_POST['email'];
-    $address  = $_POST['address'];
-    $depot    = $_POST['depot'];
-    $id_role  = $_POST['id_role'];
+    $no_hp    = trim($_POST['no_hp']);
+    $email    = trim($_POST['email']);
+    $address  = trim($_POST['address']);
+    $depot    = trim($_POST['depot']);
+    $id_role  = (int)$_POST['id_role'];
 
-    // Cek duplikasi username/email
-    $cek = mysqli_query($koneksi, "SELECT * FROM users WHERE username = '$username' OR email = '$email'");
-    if (mysqli_num_rows($cek) > 0) {
+    $stmt_cek = $koneksi->prepare("SELECT id_user FROM users WHERE username = ? OR email = ?");
+    $stmt_cek->bind_param("ss", $username, $email);
+    $stmt_cek->execute();
+    if ($stmt_cek->get_result()->num_rows > 0) {
         $pesan_error = true;
         $error_msg = "Username atau Email sudah digunakan!";
     } else {
-        // Hash password
         $password_hash = password_hash($password, PASSWORD_DEFAULT);
-        
-        $query = "INSERT INTO users (username, password, no_hp, email, address, depot, id_role) 
-                  VALUES ('$username', '$password_hash', '$no_hp', '$email', '$address', '$depot', '$id_role')";
-        
-        if (mysqli_query($koneksi, $query)) {
+        $stmt_insert = $koneksi->prepare("INSERT INTO users (username, password, no_hp, email, address, depot, id_role) VALUES (?, ?, ?, ?, ?, ?, ?)");
+        $stmt_insert->bind_param("ssssssi", $username, $password_hash, $no_hp, $email, $address, $depot, $id_role);
+        if ($stmt_insert->execute()) {
             $pesan_sukses = true;
         } else {
             $pesan_error = true;
-            $error_msg = "Gagal menambah pengguna: " . mysqli_error($koneksi);
+            $error_msg = "Gagal menambah pengguna.";
         }
+        $stmt_insert->close();
     }
+    $stmt_cek->close();
 }
 
-// ==========================================
-// 2. PROSES EDIT USER/AGENT (UPDATE)
-// ==========================================
+// 2. EDIT USER
 if (isset($_POST['edit_user'])) {
-    $id_user  = $_POST['id_user'];
-    $username = $_POST['username'];
-    $no_hp    = $_POST['no_hp'];
-    $email    = $_POST['email'];
-    $address  = $_POST['address'];
-    $depot    = $_POST['depot'];
-    $id_role  = $_POST['id_role'];
-    $password = $_POST['password'];
+    $id_user  = (int)$_POST['id_user'];
+    $username = trim($_POST['username']);
+    $no_hp    = trim($_POST['no_hp']);
+    $email    = trim($_POST['email']);
+    $address  = trim($_POST['address']);
+    $depot    = trim($_POST['depot']);
+    $id_role  = (int)$_POST['id_role'];
+    $password = trim($_POST['password']);
 
     if (!empty($password)) {
-        // Jika password diisi, update dengan hash baru
         $password_hash = password_hash($password, PASSWORD_DEFAULT);
-        $query = "UPDATE users SET 
-                    username = '$username', 
-                    password = '$password_hash', 
-                    no_hp = '$no_hp', 
-                    email = '$email', 
-                    address = '$address', 
-                    depot = '$depot', 
-                    id_role = '$id_role' 
-                  WHERE id_user = '$id_user'";
+        $stmt = $koneksi->prepare("UPDATE users SET username=?, password=?, no_hp=?, email=?, address=?, depot=?, id_role=? WHERE id_user=?");
+        $stmt->bind_param("ssssssii", $username, $password_hash, $no_hp, $email, $address, $depot, $id_role, $id_user);
     } else {
-        // Jika password kosong, jangan update password
-        $query = "UPDATE users SET 
-                    username = '$username', 
-                    no_hp = '$no_hp', 
-                    email = '$email', 
-                    address = '$address', 
-                    depot = '$depot', 
-                    id_role = '$id_role' 
-                  WHERE id_user = '$id_user'";
+        $stmt = $koneksi->prepare("UPDATE users SET username=?, no_hp=?, email=?, address=?, depot=?, id_role=? WHERE id_user=?");
+        $stmt->bind_param("sssssii", $username, $no_hp, $email, $address, $depot, $id_role, $id_user);
     }
 
-    if (mysqli_query($koneksi, $query)) {
+    if ($stmt->execute()) {
         $pesan_sukses = true;
     } else {
         $pesan_error = true;
-        $error_msg = "Gagal mengupdate pengguna: " . mysqli_error($koneksi);
+        $error_msg = "Gagal mengupdate pengguna.";
     }
+    $stmt->close();
 }
 
-// ==========================================
-// 3. PROSES HAPUS USER/AGENT (DELETE)
-// ==========================================
+// 3. HAPUS USER
 if (isset($_GET['hapus'])) {
-    $id_hapus = $_GET['hapus'];
-    
-    // Cegah admin menghapus akunnya sendiri
+    $id_hapus = (int)$_GET['hapus'];
     if ($id_hapus == $_SESSION['id_user']) {
-        echo "<script>alert('Anda tidak bisa menghapus akun Anda sendiri!'); window.location='users.php';</script>";
-    } else {
-        // Hapus relasi data terlebih dahulu agar tidak error Foreign Key
-        mysqli_query($koneksi, "DELETE FROM history WHERE id_user = '$id_hapus'");
-        mysqli_query($koneksi, "DELETE FROM reminder WHERE id_user = '$id_hapus'");
-        mysqli_query($koneksi, "DELETE FROM orders WHERE id_user = '$id_hapus' OR id_agent = '$id_hapus'");
-        
-        $hapus = mysqli_query($koneksi, "DELETE FROM users WHERE id_user = '$id_hapus'");
-        if ($hapus) {
-            echo "<script>alert('Data pengguna berhasil dihapus!'); window.location='users.php';</script>";
-        } else {
-            echo "<script>alert('Gagal menghapus pengguna: " . mysqli_error($koneksi) . "');</script>";
-        }
+        echo "<script>alert('Anda tidak bisa menghapus akun Anda sendiri!'); window.location='datauser.php';</script>";
+        exit;
     }
+
+    // Hapus relasi dulu (Prepared Statement)
+    $stmt_del1 = $koneksi->prepare("DELETE FROM history WHERE id_user = ?");
+    $stmt_del1->bind_param("i", $id_hapus);
+    $stmt_del1->execute();
+    $stmt_del1->close();
+
+    $stmt_del2 = $koneksi->prepare("DELETE FROM reminder WHERE id_user = ?");
+    $stmt_del2->bind_param("i", $id_hapus);
+    $stmt_del2->execute();
+    $stmt_del2->close();
+
+    $stmt_del3 = $koneksi->prepare("DELETE FROM orders WHERE id_user = ? OR id_agent = ?");
+    $stmt_del3->bind_param("ii", $id_hapus, $id_hapus);
+    $stmt_del3->execute();
+    $stmt_del3->close();
+
+    $stmt_del4 = $koneksi->prepare("DELETE FROM users WHERE id_user = ?");
+    $stmt_del4->bind_param("i", $id_hapus);
+    if ($stmt_del4->execute()) {
+        echo "<script>alert('Data pengguna berhasil dihapus!'); window.location='datauser.php';</script>";
+    } else {
+        echo "<script>alert('Gagal menghapus pengguna.'); window.location='datauser.php';</script>";
+    }
+    $stmt_del4->close();
+    exit;
 }
 ?>
 
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kelola Pengguna - Admin GalonKu</title>
     <?php include '../layout/assets.php'; ?>
 </head>
+
 <body class="font-sans antialiased bg-surface">
     <?php include '../layout/navbar.php'; ?>
 
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8">
-        
+
         <!-- Header Halaman -->
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
             <div>
@@ -156,7 +150,7 @@ if (isset($_GET['hapus'])) {
                         <?php
                         $query = "SELECT * FROM users ORDER BY id_role ASC, id_user DESC";
                         $result = mysqli_query($koneksi, $query);
-                        
+
                         if (mysqli_num_rows($result) == 0) {
                             echo "<tr><td colspan='5' class='p-6 text-center text-gray-500'>Belum ada data pengguna.</td></tr>";
                         }
@@ -172,34 +166,34 @@ if (isset($_GET['hapus'])) {
                                 $role_badge = "bg-red-100 text-red-700 border-red-200";
                             }
                         ?>
-                        <tr class="border-b border-gray-100 hover:bg-gray-50 transition">
-                            <td class="p-4 text-sm font-medium"><?= $row['id_user']; ?></td>
-                            <td class="p-4">
-                                <p class="font-bold text-primary capitalize"><?= htmlspecialchars($row['username']); ?></p>
-                                <p class="text-xs text-gray-500"><?= htmlspecialchars($row['email']); ?></p>
-                            </td>
-                            <td class="p-4 text-sm">
-                                <p><i class="fa-solid fa-phone text-gray-400 mr-1"></i> <?= htmlspecialchars($row['no_hp'] ?? '-'); ?></p>
-                                <?php if ($row['id_role'] == '2'): ?>
-                                    <p class="text-xs text-gray-500 mt-1"><i class="fa-solid fa-store text-gray-400 mr-1"></i> <?= htmlspecialchars($row['depot']); ?></p>
-                                <?php endif; ?>
-                            </td>
-                            <td class="p-4">
-                                <span class="text-[11px] font-bold px-2.5 py-1 rounded-md border <?= $role_badge; ?>">
-                                    <?= $role_text; ?>
-                                </span>
-                            </td>
-                            <td class="p-4 text-center">
-                                <!-- Tombol Edit -->
-                                <button onclick="editUser(<?= $row['id_user']; ?>, '<?= htmlspecialchars($row['username']); ?>', '<?= htmlspecialchars($row['no_hp']); ?>', '<?= htmlspecialchars($row['email']); ?>', '<?= htmlspecialchars($row['address']); ?>', '<?= htmlspecialchars($row['depot']); ?>', '<?= $row['id_role']; ?>')" class="text-blue-500 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 p-2 rounded-lg mx-1 transition" title="Edit">
-                                    <i class="fa-solid fa-pen-to-square"></i>
-                                </button>
-                                <!-- Tombol Hapus (Memanggil Modal) -->
-                                <button onclick="openHapusModal(<?= $row['id_user']; ?>, '<?= htmlspecialchars($row['username']); ?>')" class="text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 p-2 rounded-lg mx-1 transition" title="Hapus">
-                                    <i class="fa-solid fa-trash"></i>
-                                </button>
-                            </td>
-                        </tr>
+                            <tr class="border-b border-gray-100 hover:bg-gray-50 transition">
+                                <td class="p-4 text-sm font-medium"><?= $row['id_user']; ?></td>
+                                <td class="p-4">
+                                    <p class="font-bold text-primary capitalize"><?= htmlspecialchars($row['username']); ?></p>
+                                    <p class="text-xs text-gray-500"><?= htmlspecialchars($row['email']); ?></p>
+                                </td>
+                                <td class="p-4 text-sm">
+                                    <p><i class="fa-solid fa-phone text-gray-400 mr-1"></i> <?= htmlspecialchars($row['no_hp'] ?? '-'); ?></p>
+                                    <?php if ($row['id_role'] == '2'): ?>
+                                        <p class="text-xs text-gray-500 mt-1"><i class="fa-solid fa-store text-gray-400 mr-1"></i> <?= htmlspecialchars($row['depot']); ?></p>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="p-4">
+                                    <span class="text-[11px] font-bold px-2.5 py-1 rounded-md border <?= $role_badge; ?>">
+                                        <?= $role_text; ?>
+                                    </span>
+                                </td>
+                                <td class="p-4 text-center">
+                                    <!-- Tombol Edit -->
+                                    <button onclick="editUser(<?= $row['id_user']; ?>, '<?= htmlspecialchars($row['username']); ?>', '<?= htmlspecialchars($row['no_hp']); ?>', '<?= htmlspecialchars($row['email']); ?>', '<?= htmlspecialchars($row['address']); ?>', '<?= htmlspecialchars($row['depot']); ?>', '<?= $row['id_role']; ?>')" class="text-blue-500 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 p-2 rounded-lg mx-1 transition" title="Edit">
+                                        <i class="fa-solid fa-pen-to-square"></i>
+                                    </button>
+                                    <!-- Tombol Hapus (Memanggil Modal) -->
+                                    <button onclick="openHapusModal(<?= $row['id_user']; ?>, '<?= htmlspecialchars($row['username']); ?>')" class="text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 p-2 rounded-lg mx-1 transition" title="Hapus">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
                         <?php } ?>
                     </tbody>
                 </table>
@@ -310,34 +304,34 @@ if (isset($_GET['hapus'])) {
 
     <!-- ================= POPUP SUKSES ================= -->
     <?php if ($pesan_sukses): ?>
-    <div id="suksesModal" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 transition-opacity duration-300">
-        <div class="bg-white rounded-[2rem] p-8 max-w-sm w-full text-center relative overflow-hidden shadow-2xl">
-            <div class="w-20 h-20 mx-auto bg-green-50 rounded-full flex items-center justify-center mb-4 border-4 border-white shadow-sm">
-                <i class="fa-solid fa-check text-4xl text-green-500"></i>
+        <div id="suksesModal" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 transition-opacity duration-300">
+            <div class="bg-white rounded-[2rem] p-8 max-w-sm w-full text-center relative overflow-hidden shadow-2xl">
+                <div class="w-20 h-20 mx-auto bg-green-50 rounded-full flex items-center justify-center mb-4 border-4 border-white shadow-sm">
+                    <i class="fa-solid fa-check text-4xl text-green-500"></i>
+                </div>
+                <h2 class="text-xl font-extrabold text-primary mb-2">Berhasil!</h2>
+                <p class="text-sm text-gray-500 mb-6">Data pengguna berhasil disimpan ke database.</p>
+                <button onclick="document.getElementById('suksesModal').style.display='none'" class="w-full bg-primary text-white py-3 rounded-xl font-bold hover:bg-secondary transition shadow-md">
+                    Tutup
+                </button>
             </div>
-            <h2 class="text-xl font-extrabold text-primary mb-2">Berhasil!</h2>
-            <p class="text-sm text-gray-500 mb-6">Data pengguna berhasil disimpan ke database.</p>
-            <button onclick="document.getElementById('suksesModal').style.display='none'" class="w-full bg-primary text-white py-3 rounded-xl font-bold hover:bg-secondary transition shadow-md">
-                Tutup
-            </button>
         </div>
-    </div>
     <?php endif; ?>
 
     <!-- ================= POPUP GAGAL ================= -->
     <?php if ($pesan_error): ?>
-    <div id="gagalModal" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 transition-opacity duration-300">
-        <div class="bg-white rounded-[2rem] p-8 max-w-sm w-full text-center relative overflow-hidden shadow-2xl">
-            <div class="w-20 h-20 mx-auto bg-red-50 rounded-full flex items-center justify-center mb-4 border-4 border-white shadow-sm">
-                <i class="fa-solid fa-triangle-exclamation text-4xl text-red-500"></i>
+        <div id="gagalModal" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 transition-opacity duration-300">
+            <div class="bg-white rounded-[2rem] p-8 max-w-sm w-full text-center relative overflow-hidden shadow-2xl">
+                <div class="w-20 h-20 mx-auto bg-red-50 rounded-full flex items-center justify-center mb-4 border-4 border-white shadow-sm">
+                    <i class="fa-solid fa-triangle-exclamation text-4xl text-red-500"></i>
+                </div>
+                <h2 class="text-xl font-extrabold text-primary mb-2">Gagal!</h2>
+                <p class="text-sm text-gray-500 mb-6"><?= htmlspecialchars($error_msg); ?></p>
+                <button onclick="document.getElementById('gagalModal').style.display='none'" class="w-full bg-primary text-white py-3 rounded-xl font-bold hover:bg-secondary transition shadow-md">
+                    Coba Lagi
+                </button>
             </div>
-            <h2 class="text-xl font-extrabold text-primary mb-2">Gagal!</h2>
-            <p class="text-sm text-gray-500 mb-6"><?= htmlspecialchars($error_msg); ?></p>
-            <button onclick="document.getElementById('gagalModal').style.display='none'" class="w-full bg-primary text-white py-3 rounded-xl font-bold hover:bg-secondary transition shadow-md">
-                Coba Lagi
-            </button>
         </div>
-    </div>
     <?php endif; ?>
 
     <!-- ================= POPUP KONFIRMASI HAPUS ================= -->
@@ -346,10 +340,10 @@ if (isset($_GET['hapus'])) {
             <div class="w-20 h-20 mx-auto bg-red-50 rounded-full flex items-center justify-center mb-4 border-4 border-white shadow-sm">
                 <i class="fa-solid fa-trash-can text-4xl text-red-500"></i>
             </div>
-            
+
             <h2 class="text-xl font-extrabold text-primary mb-2">Hapus Pengguna?</h2>
             <p class="text-sm text-gray-500 mb-6 leading-relaxed">Apakah Anda yakin ingin menghapus akun <span id="namaHapus" class="font-bold"></span>? Semua pesanan dan riwayat terkait akan ikut terhapus.</p>
-            
+
             <div class="flex gap-3">
                 <button onclick="closeHapusModal()" class="flex-1 bg-gray-100 text-gray-600 py-3 rounded-xl font-bold hover:bg-gray-200 transition">Batal</button>
                 <a href="#" id="btnHapusPesanan" class="flex-1 bg-red-500 text-white py-3 rounded-xl font-bold hover:bg-red-600 transition shadow-md">Ya, Hapus</a>
@@ -367,14 +361,14 @@ if (isset($_GET['hapus'])) {
             document.getElementById('edit_address').value = address;
             document.getElementById('edit_depot').value = depot;
             document.getElementById('edit_role').value = role;
-            
+
             document.getElementById('modalEdit').classList.replace('hidden', 'flex');
         }
 
         function openHapusModal(idUser, username) {
             document.getElementById('namaHapus').innerText = username;
             document.getElementById('btnHapusPesanan').href = 'users.php?hapus=' + idUser;
-            
+
             const modal = document.getElementById('hapusModal');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
@@ -389,4 +383,5 @@ if (isset($_GET['hapus'])) {
 
     <?php include '../layout/footer.php'; ?>
 </body>
+
 </html>

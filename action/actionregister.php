@@ -2,36 +2,36 @@
 session_start();
 include __DIR__ . '/../koneksi.php';
 
-// Ambil data langsung dari form
-$username = $_POST['username'];
+$username = trim($_POST['username']);
 $password = $_POST['password'];
-$no_hp    = $_POST['no_hp'];
-$email    = $_POST['email'];
-$address  = $_POST['address'];
-$depot    = $_POST['depot'];
+$no_hp    = trim($_POST['no_hp']);
+$email    = trim($_POST['email']);
+$address  = trim($_POST['address']);
+$depot    = trim($_POST['depot']);
 
-// Hash password sebelum disimpan
 $password_hash = password_hash($password, PASSWORD_DEFAULT);
 
-// Cek apakah username atau email sudah ada
-$cek_user = mysqli_query($koneksi, "SELECT * FROM users WHERE username = '$username' OR email = '$email'");
-if (mysqli_num_rows($cek_user) > 0) {
-    // Kembali ke halaman REGISTER dengan pesan gagal
+// Cek duplikasi dengan Prepared Statement
+$stmt_cek = $koneksi->prepare("SELECT id_user FROM users WHERE username = ? OR email = ?");
+$stmt_cek->bind_param("ss", $username, $email);
+$stmt_cek->execute();
+if ($stmt_cek->get_result()->num_rows > 0) {
+    $stmt_cek->close();
     header("location:../register.php?pesan=gagal");
     exit;
 }
+$stmt_cek->close();
 
-// Proses Insert ke Database
-$query = "INSERT INTO users (username, password, no_hp, email, address, depot, id_role) 
-          VALUES ('$username', '$password_hash', '$no_hp', '$email', '$address', '$depot', 1)";
-$data = mysqli_query($koneksi, $query);
+// Insert dengan Prepared Statement
+$stmt_insert = $koneksi->prepare("INSERT INTO users (username, password, no_hp, email, address, depot, id_role) VALUES (?, ?, ?, ?, ?, ?, 1)");
+$stmt_insert->bind_param("ssssss", $username, $password_hash, $no_hp, $email, $address, $depot);
 
-if ($data) {
-    // PERUBAHAN PENTING: Tetap arahkan ke register, tapi dengan parameter berhasil
+if ($stmt_insert->execute()) {
+    $stmt_insert->close();
     header("location:../register.php?pesan=berhasil");
     exit;
 } else {
-    // Jika gagal, kembalikan ke register
+    $stmt_insert->close();
     header("location:../register.php?pesan=gagal");
     exit;
 }

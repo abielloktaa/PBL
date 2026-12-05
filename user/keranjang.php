@@ -204,7 +204,7 @@ if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
             formData.append('hapus', productToDelete);
 
             // Pastikan path file PHP ini benar
-            fetch('update_keranjang.php', {
+            fetch('updatekeranjang.php', {
                 method: 'POST',
                 body: formData
             })
