@@ -2,130 +2,132 @@
 session_start();
 include __DIR__ . '/../koneksi.php';
 
-// Proteksi Halaman Agent
 if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "2") {
     header("location:../index.php?pesan=akses_ditolak");
     exit();
 }
-
 $id_user = $_SESSION['id_user'];
 
-// ==========================================
-// 1. PROSES TAMBAH PRODUK (CREATE)
-// ==========================================
+// 1. TAMBAH PRODUK
 if (isset($_POST['tambah_produk'])) {
-    $nama_produk = mysqli_real_escape_string($koneksi, $_POST['nama_produk']);
-    $harga       = $_POST['harga'];
-    $stok        = $_POST['stok'];
-    
-    $img_query = "NULL"; 
+    $nama_produk = trim($_POST['nama_produk']);
+    $harga       = (float)$_POST['harga'];
+    $stok        = (int)$_POST['stok'];
+    $img_query   = null;
 
     if (isset($_FILES['img']) && $_FILES['img']['error'] == 0) {
         $ekstensi = strtolower(pathinfo($_FILES['img']['name'], PATHINFO_EXTENSION));
         if (in_array($ekstensi, ['jpg', 'jpeg', 'png'])) {
             $nama_file_baru = 'prod_' . $id_user . '_' . time() . '.' . $ekstensi;
-            
-            // PERBAIKAN: Folder tujuan diarahkan ke ../poto/
             $folder_tujuan = __DIR__ . '/../poto/';
-            
             if (!is_dir($folder_tujuan)) mkdir($folder_tujuan, 0777, true);
-            
+
             if (move_uploaded_file($_FILES['img']['tmp_name'], $folder_tujuan . $nama_file_baru)) {
-                $img_query = "'$nama_file_baru'";
+                $img_query = $nama_file_baru;
             }
         }
     }
 
-    $query = "INSERT INTO product (id_agent, img, name_product, price, stock) 
-              VALUES ('$id_user', $img_query, '$nama_produk', '$harga', '$stok')";
-    
-    if (mysqli_query($koneksi, $query)) {
+    $stmt = $koneksi->prepare("INSERT INTO product (id_agent, img, name_product, price, stock) VALUES (?, ?, ?, ?, ?)");
+    $stmt->bind_param("issdi", $id_user, $img_query, $nama_produk, $harga, $stok);
+
+    if ($stmt->execute()) {
         echo "<script>alert('Produk berhasil ditambahkan!'); window.location='produk.php';</script>";
     } else {
-        echo "<script>alert('Gagal menambah produk: " . mysqli_error($koneksi) . "');</script>";
+        echo "<script>alert('Gagal menambah produk.'); window.location='produk.php';</script>";
     }
+    $stmt->close();
+    exit;
 }
 
-// ==========================================
-// 2. PROSES EDIT PRODUK (UPDATE)
-// ==========================================
+// 2. EDIT PRODUK
 if (isset($_POST['edit_produk'])) {
-    $id_produk   = $_POST['id_produk'];
-    $nama_produk = mysqli_real_escape_string($koneksi, $_POST['nama_produk']);
-    $harga       = $_POST['harga'];
-    $stok        = $_POST['stok'];
-    
-    $q_lama = mysqli_query($koneksi, "SELECT img FROM product WHERE id_product = '$id_produk'");
-    $d_lama = mysqli_fetch_assoc($q_lama);
+    $id_produk   = (int)$_POST['id_produk'];
+    $nama_produk = trim($_POST['nama_produk']);
+    $harga       = (float)$_POST['harga'];
+    $stok        = (int)$_POST['stok'];
 
-    $update_img_query = ""; 
+    $stmt_cek = $koneksi->prepare("SELECT img FROM product WHERE id_product = ? AND id_agent = ?");
+    $stmt_cek->bind_param("ii", $id_produk, $id_user);
+    $stmt_cek->execute();
+    $d_lama = $stmt_cek->get_result()->fetch_assoc();
+    $stmt_cek->close();
 
+    $img_query = null;
     if (isset($_FILES['img']) && $_FILES['img']['error'] == 0) {
         $ekstensi = strtolower(pathinfo($_FILES['img']['name'], PATHINFO_EXTENSION));
         if (in_array($ekstensi, ['jpg', 'jpeg', 'png'])) {
             $nama_file_baru = 'prod_' . $id_user . '_' . time() . '.' . $ekstensi;
-            
-            // PERBAIKAN: Folder tujuan diarahkan ke ../poto/
             $folder_tujuan = __DIR__ . '/../poto/';
-            
+
             if (move_uploaded_file($_FILES['img']['tmp_name'], $folder_tujuan . $nama_file_baru)) {
-                // Hapus file gambar lama
-                if (!empty($d_lama['img']) && !str_contains($d_lama['img'], 'dummy') && file_exists($folder_tujuan . $d_lama['img'])) {
+                if (!empty($d_lama['img']) && !str_contains((string)$d_lama['img'], 'dummy') && file_exists($folder_tujuan . $d_lama['img'])) {
                     unlink($folder_tujuan . $d_lama['img']);
                 }
-                $update_img_query = ", img = '$nama_file_baru'";
+                $img_query = $nama_file_baru;
             }
         }
     }
 
-    $query = "UPDATE product SET 
-                name_product = '$nama_produk', 
-                price = '$harga', 
-                stock = '$stok' 
-                $update_img_query 
-              WHERE id_product = '$id_produk' AND id_agent = '$id_user'";
-    
-    if (mysqli_query($koneksi, $query)) {
+    if ($img_query) {
+        $stmt = $koneksi->prepare("UPDATE product SET name_product=?, price=?, stock=?, img=? WHERE id_product=? AND id_agent=?");
+        $stmt->bind_param("sdisii", $nama_produk, $harga, $stok, $img_query, $id_produk, $id_user);
+    } else {
+        $stmt = $koneksi->prepare("UPDATE product SET name_product=?, price=?, stock=? WHERE id_product=? AND id_agent=?");
+        $stmt->bind_param("sdiii", $nama_produk, $harga, $stok, $id_produk, $id_user);
+    }
+
+    if ($stmt->execute()) {
         echo "<script>alert('Produk berhasil diupdate!'); window.location='produk.php';</script>";
     } else {
-        echo "<script>alert('Gagal mengupdate produk: " . mysqli_error($koneksi) . "');</script>";
+        echo "<script>alert('Gagal mengupdate produk.'); window.location='produk.php';</script>";
     }
+    $stmt->close();
+    exit;
 }
 
-// ==========================================
-// 3. PROSES HAPUS PRODUK (DELETE)
-// ==========================================
+// 3. HAPUS PRODUK
 if (isset($_GET['hapus'])) {
-    $id_hapus = $_GET['hapus'];
-    
-    $q_lama = mysqli_query($koneksi, "SELECT img FROM product WHERE id_product = '$id_hapus'");
-    $d_lama = mysqli_fetch_assoc($q_lama);
-    
-    // PERBAIKAN: Path hapus file diarahkan ke ../poto/
-    if (!empty($d_lama['img']) && !str_contains($d_lama['img'], 'dummy') && file_exists(__DIR__ . '/../poto/' . $d_lama['img'])) {
+    $id_hapus = (int)$_GET['hapus'];
+
+    $stmt_cek = $koneksi->prepare("SELECT img FROM product WHERE id_product = ? AND id_agent = ?");
+    $stmt_cek->bind_param("ii", $id_hapus, $id_user);
+    $stmt_cek->execute();
+    $d_lama = $stmt_cek->get_result()->fetch_assoc();
+    $stmt_cek->close();
+
+    if (!empty($d_lama['img']) && !str_contains((string)$d_lama['img'], 'dummy') && file_exists(__DIR__ . '/../poto/' . $d_lama['img'])) {
         unlink(__DIR__ . '/../poto/' . $d_lama['img']);
     }
 
-    $query = "DELETE FROM product WHERE id_product = '$id_hapus' AND id_agent = '$id_user'";
-    if (mysqli_query($koneksi, $query)) {
+    $stmt_del = $koneksi->prepare("DELETE FROM product WHERE id_product = ? AND id_agent = ?");
+    $stmt_del->bind_param("ii", $id_hapus, $id_user);
+
+    if ($stmt_del->execute()) {
         echo "<script>alert('Produk berhasil dihapus!'); window.location='produk.php';</script>";
+    } else {
+        echo "<script>alert('Gagal menghapus produk.'); window.location='produk.php';</script>";
     }
+    $stmt_del->close();
+    exit;
 }
 ?>
 
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kelola Produk - Agent</title>
     <?php include '../layout/assets.php'; ?>
 </head>
+
 <body class="font-sans antialiased bg-surface">
     <?php include '../layout/navbar.php'; ?>
 
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8">
-        
+
         <div class="flex justify-between items-center mb-6">
             <div>
                 <h1 class="text-2xl font-extrabold text-primary">Kelola Produk</h1>
@@ -153,38 +155,38 @@ if (isset($_GET['hapus'])) {
                         <?php
                         $query = "SELECT * FROM product WHERE id_agent = '$id_user' ORDER BY id_product DESC";
                         $result = mysqli_query($koneksi, $query);
-                        
+
                         if (mysqli_num_rows($result) == 0) {
                             echo "<tr><td colspan='5' class='p-6 text-center text-gray-500'>Belum ada produk yang dijual.</td></tr>";
                         }
 
                         while ($row = mysqli_fetch_assoc($result)) {
                         ?>
-                        <tr class="border-b hover:bg-gray-50">
-                            <td class="p-4">
-                                <div class="w-16 h-16 bg-gray-100 rounded-lg overflow-hidden flex items-center justify-center border border-gray-200">
-                                    <?php if (!empty($row['img']) && !str_contains($row['img'], 'dummy')) { ?>
-                                        <!-- PERBAIKAN: Panggil gambar dari folder ../poto/ -->
-                                        <img src="../poto/<?= $row['img']; ?>" class="w-full h-full object-cover">
-                                    <?php } else { ?>
-                                        <i class="fa-solid fa-droplet text-secondary text-2xl"></i>
-                                    <?php } ?>
-                                </div>
-                            </td>
-                            <td class="p-4 font-semibold text-primary"><?= htmlspecialchars($row['name_product']); ?></td>
-                            <td class="p-4 text-sm font-medium">Rp <?= number_format($row['price'], 0, ',', '.'); ?></td>
-                            <td class="p-4 text-sm font-medium"><?= $row['stock']; ?></td>
-                            <td class="p-4 text-center">
-                                <!-- Tombol Edit -->
-                                <button onclick="editProduk(<?= $row['id_product']; ?>, '<?= htmlspecialchars($row['name_product']); ?>', <?= $row['price']; ?>, <?= $row['stock']; ?>)" class="text-blue-500 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 p-2 rounded-lg mx-1 transition" title="Edit">
-                                    <i class="fa-solid fa-pen-to-square"></i>
-                                </button>
-                                <!-- Tombol Hapus -->
-                                <a href="produk.php?hapus=<?= $row['id_product']; ?>" onclick="return confirm('Yakin ingin menghapus produk ini?')" class="text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 p-2 rounded-lg mx-1 transition inline-block" title="Hapus">
-                                    <i class="fa-solid fa-trash"></i>
-                                </a>
-                            </td>
-                        </tr>
+                            <tr class="border-b hover:bg-gray-50">
+                                <td class="p-4">
+                                    <div class="w-16 h-16 bg-gray-100 rounded-lg overflow-hidden flex items-center justify-center border border-gray-200">
+                                        <?php if (!empty($row['img']) && !str_contains($row['img'], 'dummy')) { ?>
+                                            <!-- PERBAIKAN: Panggil gambar dari folder ../poto/ -->
+                                            <img src="../poto/<?= $row['img']; ?>" class="w-full h-full object-cover">
+                                        <?php } else { ?>
+                                            <i class="fa-solid fa-droplet text-secondary text-2xl"></i>
+                                        <?php } ?>
+                                    </div>
+                                </td>
+                                <td class="p-4 font-semibold text-primary"><?= htmlspecialchars($row['name_product']); ?></td>
+                                <td class="p-4 text-sm font-medium">Rp <?= number_format($row['price'], 0, ',', '.'); ?></td>
+                                <td class="p-4 text-sm font-medium"><?= $row['stock']; ?></td>
+                                <td class="p-4 text-center">
+                                    <!-- Tombol Edit -->
+                                    <button onclick="editProduk(<?= $row['id_product']; ?>, '<?= htmlspecialchars($row['name_product']); ?>', <?= $row['price']; ?>, <?= $row['stock']; ?>)" class="text-blue-500 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 p-2 rounded-lg mx-1 transition" title="Edit">
+                                        <i class="fa-solid fa-pen-to-square"></i>
+                                    </button>
+                                    <!-- Tombol Hapus -->
+                                    <a href="produk.php?hapus=<?= $row['id_product']; ?>" onclick="return confirm('Yakin ingin menghapus produk ini?')" class="text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 p-2 rounded-lg mx-1 transition inline-block" title="Hapus">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </a>
+                                </td>
+                            </tr>
                         <?php } ?>
                     </tbody>
                 </table>
@@ -264,7 +266,7 @@ if (isset($_GET['hapus'])) {
             document.getElementById('edit_nama').value = nama;
             document.getElementById('edit_harga').value = harga;
             document.getElementById('edit_stok').value = stok;
-            
+
             // Tampilkan Modal
             document.getElementById('modalEdit').classList.remove('hidden');
         }
@@ -272,4 +274,5 @@ if (isset($_GET['hapus'])) {
 
     <?php include '../layout/footer.php'; ?>
 </body>
+
 </html>
