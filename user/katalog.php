@@ -130,9 +130,13 @@ $offset = ($page - 1) * $limit;
             }
 
             while ($row = mysqli_fetch_array($data)) {
+                $stok_habis = (int)$row['stock'] <= 0;
             ?>
-                <a href="detail_produk.php?id=<?= $row['id_product']; ?>" class="block bg-white p-3 rounded-2xl shadow-sm hover:shadow-md hover:border-primary/50 transition-all group border-2 border-gray-200">
-                    <div class="h-32 md:h-40 bg-gray-50 rounded-xl mb-3 flex items-center justify-center overflow-hidden border border-gray-100">
+                <a href="detail_produk.php?id=<?= $row['id_product']; ?>" class="block bg-white p-3 rounded-2xl shadow-sm hover:shadow-md hover:border-primary/50 transition-all group border-2 border-gray-200 <?= $stok_habis ? 'opacity-85' : ''; ?>">
+                    <div class="relative h-32 md:h-40 bg-gray-50 rounded-xl mb-3 flex items-center justify-center overflow-hidden border border-gray-100">
+                        <?php if ($stok_habis): ?>
+                            <span class="absolute top-2 left-2 z-10 bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">Stok Habis</span>
+                        <?php endif; ?>
                         <?php if (!empty($row['img']) && is_string($row['img']) && strpos($row['img'], 'dummy') === false) { ?>
                             <img src="../poto/<?= $row['img']; ?>" class="w-full h-full object-cover group-hover:scale-110 transition-transform" alt="<?= $row['name_product']; ?>">
                         <?php } else { ?>
@@ -151,13 +155,17 @@ $offset = ($page - 1) * $limit;
 
                     <div class="flex items-center justify-between mt-2 pt-2 border-t border-gray-100">
                         <div>
-                            <p class="text-[10px] text-gray-400"><i class="fa-solid fa-box mr-1"></i> Stok: <?= $row['stock']; ?></p>
+                            <?php if ($stok_habis): ?>
+                                <p class="text-[10px] font-bold text-red-600">Stok Habis</p>
+                            <?php else: ?>
+                                <p class="text-[10px] text-gray-400"><i class="fa-solid fa-box mr-1"></i> Stok: <?= $row['stock']; ?></p>
+                            <?php endif; ?>
                             <span class="font-extrabold text-primary text-sm md:text-base">Rp <?= number_format($row['price'], 0, ',', '.'); ?></span>
                         </div>
                    
-                        <button type="button" onclick="event.preventDefault(); window.location.href='detail_produk.php?id=<?= $row['id_product']; ?>';" class="w-8 h-8 rounded-full bg-secondary text-white flex items-center justify-center text-xs hover:bg-primary transition-colors shadow-sm" title="Lihat Detail">
-                            <i class="fa-solid fa-plus"></i>
-                        </button>
+                        <span class="w-8 h-8 rounded-full flex items-center justify-center text-xs shadow-sm <?= $stok_habis ? 'bg-gray-300 text-gray-500' : 'bg-secondary text-white group-hover:bg-primary transition-colors'; ?>">
+                            <i class="fa-solid <?= $stok_habis ? 'fa-ban' : 'fa-plus'; ?>"></i>
+                        </span>
                     </div>
                 </a>
             <?php } ?>

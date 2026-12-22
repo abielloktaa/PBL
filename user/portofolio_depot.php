@@ -71,20 +71,7 @@ $result_produk = mysqli_query($koneksi, $query_produk);
                     </p>
                 </div>
 
-                <!-- FITUR HUBUNGI AGENT (WHATSAPP) -->
-                <?php if (!empty($agent['no_hp'])) { ?>
-                    <!-- Tampil jika no_hp ada -->
-                    <a href="https://wa.me/62<?= preg_replace('/^0/', '', $agent['no_hp']); ?>?text=Halo%20<?= urlencode($agent['username']); ?>,%20saya%20ingin%20bertanya%20mengenai%20produk%20di%20depot%20Anda." 
-                       target="_blank" 
-                       class="bg-green-500 text-white px-6 py-2.5 rounded-full font-bold hover:bg-green-600 transition flex items-center gap-2 shadow-lg mt-2 md:mt-0 w-full md:w-auto justify-center">
-                        <i class="fa-brands fa-whatsapp text-lg"></i> Hubungi Agent
-                    </a>
-                <?php } else { ?>
-                    <!-- Tampil jika no_hp kosong -->
-                    <button disabled class="bg-gray-300 text-gray-500 px-6 py-2.5 rounded-full font-bold cursor-not-allowed transition flex items-center gap-2 shadow-lg mt-2 md:mt-0 w-full md:w-auto justify-center">
-                        <i class="fa-brands fa-whatsapp text-lg"></i> Kontak Belum Tersedia
-                    </button>
-                <?php } ?>
+    
             </div>
 
             <!-- Alamat Depot -->
@@ -110,9 +97,13 @@ $result_produk = mysqli_query($koneksi, $query_produk);
             }
 
             while ($row = mysqli_fetch_assoc($result_produk)) { 
+                $stok_habis = (int)$row['stock'] <= 0;
             ?>
-            <a href="detail_produk.php?id=<?= $row['id_product']; ?>" class="block bg-white p-3 rounded-2xl shadow-soft hover:shadow-pop transition-all group border border-gray-400">
-                <div class="h-28 md:h-32 bg-gray-50 rounded-xl mb-3 flex items-center justify-center overflow-hidden border border-gray-300">
+            <a href="detail_produk.php?id=<?= $row['id_product']; ?>" class="block bg-white p-3 rounded-2xl shadow-soft hover:shadow-pop transition-all group border border-gray-400 <?= $stok_habis ? 'opacity-85' : ''; ?>">
+                <div class="relative h-28 md:h-32 bg-gray-50 rounded-xl mb-3 flex items-center justify-center overflow-hidden border border-gray-300">
+                    <?php if ($stok_habis): ?>
+                        <span class="absolute top-2 left-2 z-10 bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">Stok Habis</span>
+                    <?php endif; ?>
                     <?php if (!empty($row['img']) && strpos($row['img'], 'dummy') === false && strpos($row['img'], 'img_produk') !== false) { ?>
                         <img src="../agent/<?= $row['img']; ?>" class="w-full h-full object-cover group-hover:scale-110 transition-transform" alt="<?= $row['name_product']; ?>">
                     <?php } else { ?>
@@ -121,12 +112,16 @@ $result_produk = mysqli_query($koneksi, $query_produk);
                 </div>
 
                 <h3 class="font-semibold text-sm text-primary mb-1 truncate"><?= htmlspecialchars($row['name_product']); ?></h3>
-                <p class="text-xs text-accent mb-2">Stok: <?= $row['stock']; ?></p>
+                <?php if ($stok_habis): ?>
+                    <p class="text-xs font-bold text-red-600 mb-2">Stok Habis</p>
+                <?php else: ?>
+                    <p class="text-xs text-accent mb-2">Stok: <?= $row['stock']; ?></p>
+                <?php endif; ?>
 
                 <div class="flex items-center justify-between">
                     <span class="font-bold text-primary text-sm">Rp <?= number_format($row['price'], 0, ',', '.'); ?></span>
-                    <div class="w-7 h-7 rounded-full bg-secondary text-white flex items-center justify-center text-xs hover:bg-primary transition-colors">
-                        <i class="fa-solid fa-plus"></i>
+                    <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs <?= $stok_habis ? 'bg-gray-300 text-gray-500' : 'bg-secondary text-white hover:bg-primary transition-colors'; ?>">
+                        <i class="fa-solid <?= $stok_habis ? 'fa-ban' : 'fa-plus'; ?>"></i>
                     </div>
                 </div>
             </a>

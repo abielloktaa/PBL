@@ -9,20 +9,6 @@ if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
 
 $username = $_SESSION['username'];
 $id_user  = $_SESSION['id_user'];
-
-// ==========================================
-// LOGIKA PENGECEKAN REMINDER (HARI INI / BESOK)
-// ==========================================
-$today = date('Y-m-d');
-$besok = date('Y-m-d', strtotime('+1 day'));
-
-$query_rem = mysqli_query($koneksi, "SELECT * FROM reminder WHERE id_user = '$id_user' AND (date = '$today' OR date = '$besok') LIMIT 1");
-$reminder = mysqli_fetch_assoc($query_rem);
-
-// Cegah popup reminder muncul jika baru login
-if (isset($_GET['pesan']) && $_GET['pesan'] == 'login_berhasil') {
-    $reminder = false; 
-}
 ?>
 
 <!DOCTYPE html>
@@ -87,11 +73,15 @@ if (isset($_GET['pesan']) && $_GET['pesan'] == 'login_berhasil') {
                     
                     $data = mysqli_query($koneksi, $query);
                     while ($row = mysqli_fetch_array($data)) {
+                        $stok_habis = (int)$row['stock'] <= 0;
                     ?>
                     <!-- CARD PRODUK -->
-                    <a href="detail_produk.php?id=<?= $row['id_product']; ?>" class="min-w-[220px] md:min-w-[250px] w-[220px] md:w-[250px] flex-shrink-0 flex flex-col bg-white p-3 rounded-2xl shadow-sm hover:shadow-md hover:border-primary/50 transition-all group border-2 border-gray-200 relative">
+                    <a href="detail_produk.php?id=<?= $row['id_product']; ?>" class="min-w-[220px] md:min-w-[250px] w-[220px] md:w-[250px] flex-shrink-0 flex flex-col bg-white p-3 rounded-2xl shadow-sm hover:shadow-md hover:border-primary/50 transition-all group border-2 border-gray-200 relative <?= $stok_habis ? 'opacity-85' : ''; ?>">
                         
-                        <div class="h-32 bg-gray-50 rounded-xl mb-3 flex items-center justify-center overflow-hidden border border-gray-100">
+                        <div class="relative h-32 bg-gray-50 rounded-xl mb-3 flex items-center justify-center overflow-hidden border border-gray-100">
+                            <?php if ($stok_habis): ?>
+                                <span class="absolute top-2 left-2 z-10 bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">Stok Habis</span>
+                            <?php endif; ?>
                             <!-- PERBAIKAN: Mengarah ke folder ../poto/ -->
                             <?php if (!empty($row['img']) && is_string($row['img']) && strpos($row['img'], 'dummy') === false) { ?>
                                 <img src="../poto/<?= $row['img']; ?>" class="w-full h-full object-cover group-hover:scale-110 transition-transform" alt="<?= $row['name_product']; ?>">
@@ -110,11 +100,15 @@ if (isset($_GET['pesan']) && $_GET['pesan'] == 'login_berhasil') {
                         
                         <div class="flex items-center justify-between mt-auto pt-2 border-t border-gray-100">
                             <div>
-                                <p class="text-[10px] text-gray-700">Stok: <?= $row['stock']; ?></p>
+                                <?php if ($stok_habis): ?>
+                                    <p class="text-[10px] font-bold text-red-600">Stok Habis</p>
+                                <?php else: ?>
+                                    <p class="text-[10px] text-gray-700">Stok: <?= $row['stock']; ?></p>
+                                <?php endif; ?>
                                 <span class="font-extrabold text-primary text-sm">Rp <?= number_format($row['price'], 0, ',', '.'); ?></span>
                             </div>
-                            <span class="w-8 h-8 rounded-full bg-secondary text-white flex items-center justify-center text-xs group-hover:bg-primary transition-colors shadow-sm">
-                                <i class="fa-solid fa-plus"></i>
+                            <span class="w-8 h-8 rounded-full flex items-center justify-center text-xs shadow-sm <?= $stok_habis ? 'bg-gray-300 text-gray-500' : 'bg-secondary text-white group-hover:bg-primary transition-colors'; ?>">
+                                <i class="fa-solid <?= $stok_habis ? 'fa-ban' : 'fa-plus'; ?>"></i>
                             </span>
                         </div>
                     </a>
@@ -147,36 +141,6 @@ if (isset($_GET['pesan']) && $_GET['pesan'] == 'login_berhasil') {
     </div>
     <?php endif; ?>
 
-    <!-- ================= POPUP REMINDER ================= -->
-    <?php if ($reminder): ?>
-    <div id="reminderModal" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 transition-opacity duration-300">
-        <div class="bg-white rounded-[2rem] p-8 max-w-sm w-full text-center relative overflow-hidden shadow-2xl transform transition-transform duration-300">
-            
-            <div class="absolute top-0 left-0 w-full h-32 bg-gradient-to-br from-[#EBF4FF] to-[#D9E8FF]"></div>
-            
-            <div class="relative z-10 pt-4">
-                <div class="w-24 h-24 mx-auto bg-white rounded-full shadow-lg flex items-center justify-center mb-5 border-4 border-white">
-                    <i class="fa-solid fa-bell text-5xl text-secondary animate-bounce"></i>
-                </div>
-                
-                <h2 class="text-2xl font-extrabold text-primary mb-2">Waktunya Belanja!</h2>
-                <p class="text-sm text-gray-500 mb-8 leading-relaxed">
-                    Halo <span class="font-bold text-primary"><?= htmlspecialchars($username); ?></span>, sepertinya persediaan galon atau gasmu sudah menipis. Yuk, pesan sekarang agar tidak kehabisan!
-                </p>
-                
-                <div class="flex flex-col gap-3">
-                    <a href="katalog.php" class="w-full bg-primary text-white py-3.5 rounded-2xl font-bold hover:bg-secondary transition-all shadow-md hover:shadow-lg">
-                        <i class="fa-solid fa-cart-shopping mr-2"></i> Pesan Sekarang
-                    </a>
-                    <button onclick="document.getElementById('reminderModal').style.display='none'" class="w-full bg-gray-100 text-gray-500 py-3.5 rounded-2xl font-semibold hover:bg-gray-200 transition-all">
-                        Nanti Saja
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-    <?php endif; ?>
-
     <!-- ================= JAVASCRIPT UNTUK CAROUSEL ================= -->
     <script>
         function scrollKatalog(direction) {
@@ -192,6 +156,7 @@ if (isset($_GET['pesan']) && $_GET['pesan'] == 'login_berhasil') {
         }
     </script>
 
+    <?php include __DIR__ . '/_reminder_popup.php'; ?>
     <?php include '../layout/footer.php'; ?>
 </body>
 </html>

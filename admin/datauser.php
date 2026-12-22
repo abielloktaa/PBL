@@ -100,7 +100,7 @@ if (isset($_GET['hapus'])) {
     if ($id_hapus == $_SESSION['id_user']) {
         echo "<script>alert('Anda tidak bisa menghapus akun Anda sendiri!'); window.location='users.php';</script>";
     } else {
-        // Hapus relasi data terlebih dahulu agar tidak error Foreign Key
+
         mysqli_query($koneksi, "DELETE FROM history WHERE id_user = '$id_hapus'");
         mysqli_query($koneksi, "DELETE FROM reminder WHERE id_user = '$id_hapus'");
         mysqli_query($koneksi, "DELETE FROM orders WHERE id_user = '$id_hapus' OR id_agent = '$id_hapus'");
@@ -128,7 +128,7 @@ if (isset($_GET['hapus'])) {
 
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8">
         
-        <!-- Header Halaman -->
+
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
             <div>
                 <h1 class="text-2xl md:text-3xl font-extrabold text-primary mb-1">Kelola Pengguna</h1>
@@ -139,7 +139,7 @@ if (isset($_GET['hapus'])) {
             </button>
         </div>
 
-        <!-- Tabel Data Pengguna -->
+
         <div class="bg-white rounded-2xl shadow-sm border-2 border-gray-200 overflow-hidden">
             <div class="overflow-x-auto">
                 <table class="w-full text-left">
@@ -190,11 +190,11 @@ if (isset($_GET['hapus'])) {
                                 </span>
                             </td>
                             <td class="p-4 text-center">
-                                <!-- Tombol Edit -->
+
                                 <button onclick="editUser(<?= $row['id_user']; ?>, '<?= htmlspecialchars($row['username']); ?>', '<?= htmlspecialchars($row['no_hp']); ?>', '<?= htmlspecialchars($row['email']); ?>', '<?= htmlspecialchars($row['address']); ?>', '<?= htmlspecialchars($row['depot']); ?>', '<?= $row['id_role']; ?>')" class="text-blue-500 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 p-2 rounded-lg mx-1 transition" title="Edit">
                                     <i class="fa-solid fa-pen-to-square"></i>
                                 </button>
-                                <!-- Tombol Hapus (Memanggil Modal) -->
+
                                 <button onclick="openHapusModal(<?= $row['id_user']; ?>, '<?= htmlspecialchars($row['username']); ?>')" class="text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 p-2 rounded-lg mx-1 transition" title="Hapus">
                                     <i class="fa-solid fa-trash"></i>
                                 </button>
@@ -207,7 +207,7 @@ if (isset($_GET['hapus'])) {
         </div>
     </main>
 
-    <!-- ================= MODAL TAMBAH USER ================= -->
+
     <div id="modalTambah" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] items-center justify-center p-4">
         <div class="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl relative overflow-hidden">
             <div class="absolute top-0 left-0 w-full h-2 bg-primary"></div>
@@ -257,7 +257,7 @@ if (isset($_GET['hapus'])) {
         </div>
     </div>
 
-    <!-- ================= MODAL EDIT USER ================= -->
+
     <div id="modalEdit" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] items-center justify-center p-4">
         <div class="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl relative overflow-hidden">
             <div class="absolute top-0 left-0 w-full h-2 bg-secondary"></div>
@@ -308,7 +308,7 @@ if (isset($_GET['hapus'])) {
         </div>
     </div>
 
-    <!-- ================= POPUP SUKSES ================= -->
+
     <?php if ($pesan_sukses): ?>
     <div id="suksesModal" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 transition-opacity duration-300">
         <div class="bg-white rounded-[2rem] p-8 max-w-sm w-full text-center relative overflow-hidden shadow-2xl">
@@ -324,7 +324,7 @@ if (isset($_GET['hapus'])) {
     </div>
     <?php endif; ?>
 
-    <!-- ================= POPUP GAGAL ================= -->
+
     <?php if ($pesan_error): ?>
     <div id="gagalModal" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 transition-opacity duration-300">
         <div class="bg-white rounded-[2rem] p-8 max-w-sm w-full text-center relative overflow-hidden shadow-2xl">
@@ -340,7 +340,7 @@ if (isset($_GET['hapus'])) {
     </div>
     <?php endif; ?>
 
-    <!-- ================= POPUP KONFIRMASI HAPUS ================= -->
+
     <div id="hapusModal" class="fixed inset-0 z-[100] hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4 transition-opacity duration-300">
         <div class="bg-white rounded-[2rem] p-8 max-w-sm w-full text-center relative overflow-hidden shadow-2xl">
             <div class="w-20 h-20 mx-auto bg-red-50 rounded-full flex items-center justify-center mb-4 border-4 border-white shadow-sm">
@@ -357,7 +357,6 @@ if (isset($_GET['hapus'])) {
         </div>
     </div>
 
-    <!-- ================= JAVASCRIPT ================= -->
     <script>
         function editUser(id, username, no_hp, email, address, depot, role) {
             document.getElementById('edit_id').value = id;

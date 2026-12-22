@@ -63,9 +63,6 @@ $base = "/pbl/";
             </span>
         </a>
 
-        <!-- ========================================== -->
-        <!-- 1. KELOMPOK MENU DESKTOP (Tengah)          -->
-        <!-- ========================================== -->
         <div id="desktopMenu" class="menu-fade-in hidden md:flex items-center space-x-1 bg-black/20 rounded-full p-1 border border-white/5 transition-all duration-700 ease-[cubic-bezier(0.25,1,0.5,1)]">
             
             <?php if ($n == "1"): ?>
@@ -78,11 +75,13 @@ $base = "/pbl/";
                 <a href="<?= $base ?>agent/dashboard.php" class="text-gray-300 hover:text-white hover:bg-white/10 px-4 py-2 rounded-full font-medium transition text-sm whitespace-nowrap">Dashboard</a>
                 <a href="<?= $base ?>agent/produk.php" class="text-gray-300 hover:text-white hover:bg-white/10 px-4 py-2 rounded-full font-medium transition text-sm whitespace-nowrap">Produk</a>
                 <a href="<?= $base ?>agent/pesanan.php" class="text-gray-300 hover:text-white hover:bg-white/10 px-4 py-2 rounded-full font-medium transition text-sm whitespace-nowrap">Pesanan</a>
-                <a href="<?= $base ?>agent/riwayat_pesanan.php" class="text-gray-300 hover:text-white hover:bg-white/10 px-4 py-2 rounded-full font-medium transition text-sm whitespace-nowrap">Riwayat</a>
+                <a href="<?= $base ?>agent/ticket.php" class="text-gray-300 hover:text-white hover:bg-white/10 px-4 py-2 rounded-full font-medium transition text-sm whitespace-nowrap flex items-center gap-1.5">Ticket
+                </a>
+                <a href="<?= $base ?>agent/riwayat.php" class="text-gray-300 hover:text-white hover:bg-white/10 px-4 py-2 rounded-full font-medium transition text-sm whitespace-nowrap">Riwayat</a>
 
             <?php elseif ($n == "3"): ?>
                 <a href="<?= $base ?>admin/dashboard.php" class="text-gray-300 hover:text-white hover:bg-white/10 px-4 py-2 rounded-full font-medium transition text-sm whitespace-nowrap">Dashboard</a>
-                <a href="<?= $base ?>admin/users.php" class="text-gray-300 hover:text-white hover:bg-white/10 px-4 py-2 rounded-full font-medium transition text-sm whitespace-nowrap">Data User</a>
+                <a href="<?= $base ?>admin/datauser.php" class="text-gray-300 hover:text-white hover:bg-white/10 px-4 py-2 rounded-full font-medium transition text-sm whitespace-nowrap">Data User</a>
             <?php endif; ?>
 
         </div>
@@ -126,6 +125,7 @@ $base = "/pbl/";
                         <?php elseif ($n == "2"): ?>
                             <a href="<?= $base ?>agent/profile.php" class="flex items-center gap-3 px-5 py-2.5 text-sm text-gray-700 hover:bg-blue-50 hover:text-primary transition font-medium"><i class="fa-solid fa-user w-4 text-secondary"></i> Profil Depot</a>
                             <a href="<?= $base ?>agent/produk.php" class="flex items-center gap-3 px-5 py-2.5 text-sm text-gray-700 hover:bg-blue-50 hover:text-primary transition font-medium"><i class="fa-solid fa-box w-4 text-secondary"></i> Produk Saya</a>
+                            <a href="<?= $base ?>agent/ticket.php" class="flex items-center gap-3 px-5 py-2.5 text-sm text-gray-700 hover:bg-blue-50 hover:text-primary transition font-medium"><i class="fa-solid fa-ticket w-4 text-secondary"></i> Ticket Masuk</a>
                         <?php elseif ($n == "3"): ?>
                             <a href="<?= $base ?>admin/profile.php" class="flex items-center gap-3 px-5 py-2.5 text-sm text-gray-700 hover:bg-blue-50 hover:text-primary transition font-medium"><i class="fa-solid fa-user w-4 text-secondary"></i> Profil Admin</a>
                         <?php endif; ?>
@@ -164,11 +164,12 @@ $base = "/pbl/";
                 <a href="<?= $base ?>agent/dashboard.php" class="block px-4 py-3 rounded-xl text-white font-medium hover:bg-white/10 transition">Dashboard</a>
                 <a href="<?= $base ?>agent/produk.php" class="block px-4 py-3 rounded-xl text-white font-medium hover:bg-white/10 transition">Kelola Produk</a>
                 <a href="<?= $base ?>agent/pesanan.php" class="block px-4 py-3 rounded-xl text-white font-medium hover:bg-white/10 transition">Pesanan Masuk</a>
-                <a href="<?= $base ?>agent/riwayat_pesanan.php" class="block px-4 py-3 rounded-xl text-white font-medium hover:bg-white/10 transition">Riwayat</a>
+                <a href="<?= $base ?>agent/ticket.php" class="block px-4 py-3 rounded-xl text-white font-medium hover:bg-white/10 transition"><i class="fa-solid fa-ticket mr-2"></i> Ticket Masuk</a>
+                <a href="<?= $base ?>agent/riwayat.php" class="block px-4 py-3 rounded-xl text-white font-medium hover:bg-white/10 transition">Riwayat</a>
                 <a href="<?= $base ?>agent/profile.php" class="block px-4 py-3 rounded-xl text-white font-medium hover:bg-white/10 transition"><i class="fa-solid fa-user mr-2"></i> Profil Depot</a>
             <?php elseif ($n == "3"): ?>
                 <a href="<?= $base ?>admin/dashboard.php" class="block px-4 py-3 rounded-xl text-white font-medium hover:bg-white/10 transition">Dashboard</a>
-                <a href="<?= $base ?>admin/users.php" class="block px-4 py-3 rounded-xl text-white font-medium hover:bg-white/10 transition">Data User</a>
+                <a href="<?= $base ?>admin/datauser.php" class="block px-4 py-3 rounded-xl text-white font-medium hover:bg-white/10 transition">Data User</a>
                 <a href="<?= $base ?>admin/profile.php" class="block px-4 py-3 rounded-xl text-white font-medium hover:bg-white/10 transition"><i class="fa-solid fa-user mr-2"></i> Profil Admin</a>
             <?php endif; ?>
 
@@ -211,17 +212,14 @@ $base = "/pbl/";
         // Scroll ke bawah (mengecil)
         if (scrollTop > lastScrollTop && scrollTop > 50) {
             
-            // Ubah ukuran container (CSS Class)
             navbarContainer.classList.remove('nav-expand');
             navbarContainer.classList.add('nav-shrink');
 
-            // Sembunyikan menu tengah (CSS Class)
             if(desktopMenu) {
                 desktopMenu.classList.remove('menu-fade-in');
                 desktopMenu.classList.add('menu-fade-out');
             }
 
-            // Sembunyikan teks nama user (CSS Class)
             if(userText) {
                 userText.classList.remove('text-fade-in');
                 userText.classList.add('text-fade-out');
@@ -248,7 +246,6 @@ $base = "/pbl/";
         lastScrollTop = scrollTop <= 0 ? 0 : scrollTop;
     });
 
-    // Logika Modal & Dropdown (Sama seperti sebelumnya)
     function openLogoutModal(event) {
         if(event) event.preventDefault();
         document.getElementById('logoutModal').classList.replace('hidden', 'flex');

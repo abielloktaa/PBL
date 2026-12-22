@@ -62,7 +62,7 @@
                         <label class="block text-sm font-medium text-primary mb-1.5">Password</label>
                         <div class="relative">
                             <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
-                            <input type="password" name="password" placeholder="Minimal 6 karakter" class="border border-gray-400 input-clean w-full pl-10 pr-4 py-3 rounded-xl text-sm focus:border-primary outline-none" required>
+                            <input type="password" name="password" minlength="6" placeholder="Minimal 6 karakter" oninvalid="if(this.validity.tooShort)this.setCustomValidity('Password minimal 6 karakter.')" oninput="this.setCustomValidity('')" class="border border-gray-400 input-clean w-full pl-10 pr-4 py-3 rounded-xl text-sm focus:border-primary outline-none" required>
                         </div>
                     </div>
                     

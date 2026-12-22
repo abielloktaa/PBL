@@ -6,6 +6,84 @@ if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
     header("location:../index.php?pesan=belum_login");
     exit();
 }
+
+$id_user = $_SESSION['id_user'];
+
+// ==========================================
+// PROSES VOUCHER
+// ==========================================
+$voucher_msg = '';
+$voucher_err = '';
+
+if (isset($_POST['pakai_voucher'])) {
+    $kode_input = strtoupper(trim($_POST['kode_voucher'] ?? ''));
+
+    if ($kode_input === '') {
+        $voucher_err = 'Kode voucher tidak boleh kosong.';
+    } else {
+        $kode_esc = mysqli_real_escape_string($koneksi, $kode_input);
+        $today = date('Y-m-d');
+
+        // Cek voucher aktif di tabel vouchers
+        $q_v = mysqli_query($koneksi, "
+            SELECT * FROM vouchers 
+            WHERE kode_voucher = '$kode_esc' 
+              AND status_aktif = 1
+              AND (berlaku_sampai IS NULL OR berlaku_sampai >= '$today')
+            LIMIT 1
+        ");
+        $v = mysqli_fetch_assoc($q_v);
+
+        if (!$v) {
+            $voucher_err = 'Kode voucher tidak valid atau sudah kedaluwarsa.';
+            unset($_SESSION['voucher']);
+        } else {
+            // Hitung subtotal keranjang
+            $subtotal_cek = 0;
+            if (!empty($_SESSION['keranjang'])) {
+                foreach ($_SESSION['keranjang'] as $idp => $qty) {
+                    $idp = (int)$idp;
+                    $qty = (int)$qty;
+                    $qp = mysqli_query($koneksi, "SELECT price FROM product WHERE id_product = '$idp'");
+                    $dp = mysqli_fetch_assoc($qp);
+                    if ($dp) $subtotal_cek += ($dp['price'] * $qty);
+                }
+            }
+
+            if ($subtotal_cek < (float)$v['minimal_belanja']) {
+                $voucher_err = 'Minimal belanja untuk voucher ini adalah Rp ' . number_format($v['minimal_belanja'], 0, ',', '.');
+                unset($_SESSION['voucher']);
+            } else {
+                $_SESSION['voucher'] = [
+                    'id_voucher'      => $v['id_voucher'],
+                    'kode_voucher'    => $v['kode_voucher'],
+                    'tipe_diskon'     => $v['tipe_diskon'], // PERSEN / NOMINAL
+                    'nilai_diskon'    => (float)$v['nilai_diskon'],
+                    'minimal_belanja' => (float)$v['minimal_belanja'],
+                    'maksimal_diskon' => isset($v['maksimal_diskon']) ? (float)$v['maksimal_diskon'] : 0,
+                ];
+                $voucher_msg = 'Voucher berhasil diterapkan!';
+            }
+        }
+    }
+}
+
+if (isset($_POST['lepas_voucher'])) {
+    unset($_SESSION['voucher']);
+    $voucher_msg = 'Voucher dilepas.';
+}
+
+// Ambil daftar voucher aktif untuk ditampilkan (opsional sebagai rekomendasi)
+$q_vlist = mysqli_query($koneksi, "
+    SELECT * FROM vouchers 
+    WHERE status_aktif = 1 
+      AND (berlaku_sampai IS NULL OR berlaku_sampai >= CURDATE())
+    ORDER BY minimal_belanja ASC
+");
+$daftar_voucher = [];
+if ($q_vlist) {
+    while ($rv = mysqli_fetch_assoc($q_vlist)) $daftar_voucher[] = $rv;
+}
 ?>
 
 <!DOCTYPE html>
@@ -15,11 +93,11 @@ if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
     <title>Keranjang Belanja - GalonKu</title>
     <?php include '../layout/assets.php'; ?>
 </head>
-<body class="font-sans antialiased bg-surface">
+<body class="font-sans antialiased bg-surface flex flex-col min-h-screen">
 
     <?php include '../layout/navbar.php'; ?>
 
-    <main class="max-w-4xl mx-auto px-4 py-8">
+    <main class="flex-grow w-full max-w-4xl mx-auto px-4 py-8">
         <div class="flex justify-between items-center mb-6">
             <h1 class="text-2xl font-extrabold text-primary">Keranjang Belanja Anda</h1>
             <a href="katalog.php" class="text-sm font-semibold text-secondary hover:underline">
@@ -28,13 +106,82 @@ if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
         </div>
 
         <?php if (empty($_SESSION['keranjang'])) : ?>
-            <!-- Tampilan Jika Kosong -->
             <div id="tampilan-kosong" class="bg-white p-8 rounded-2xl shadow-soft text-center border border-gray-400">
                 <i class="fa-solid fa-cart-shopping text-6xl text-gray-300 mb-4"></i>
                 <p class="text-gray-500 mb-4">Keranjang masih kosong.</p>
                 <a href="katalog.php" class="bg-primary text-white px-6 py-2 rounded-xl hover:bg-secondary transition">Belanja Sekarang</a>
             </div>
         <?php else : ?>
+            <?php
+            $items_keranjang = [];
+            $total_belanja = 0;
+            $ada_masalah_stok = false;
+
+            foreach ($_SESSION['keranjang'] as $id_produk => $qty) {
+                $id_produk = (int)$id_produk;
+                $qty = (int)$qty;
+                $query = mysqli_query($koneksi, "SELECT * FROM product WHERE id_product = '$id_produk'");
+                $p = mysqli_fetch_assoc($query);
+
+                if (!$p) continue;
+
+                $stok_tersedia = max(0, (int)$p['stock']);
+                $stok_habis = $stok_tersedia <= 0;
+                $melebihi_stok = !$stok_habis && ($qty > $stok_tersedia);
+
+                if ($stok_habis || $melebihi_stok) {
+                    $ada_masalah_stok = true;
+                }
+
+                $subtotal = $p['price'] * $qty;
+                $total_belanja += $subtotal;
+                $items_keranjang[] = [
+                    'id_produk' => $id_produk,
+                    'qty' => $qty,
+                    'produk' => $p,
+                    'stok_tersedia' => $stok_tersedia,
+                    'stok_habis' => $stok_habis,
+                    'melebihi_stok' => $melebihi_stok,
+                    'subtotal' => $subtotal,
+                ];
+            }
+
+            // Hitung Diskon Voucher
+            $diskon = 0;
+            $voucher_aktif = $_SESSION['voucher'] ?? null;
+            if ($voucher_aktif) {
+                if ($total_belanja >= $voucher_aktif['minimal_belanja']) {
+                    if ($voucher_aktif['tipe_diskon'] === 'PERSEN') {
+                        $diskon = $total_belanja * ($voucher_aktif['nilai_diskon'] / 100);
+                        if ($voucher_aktif['maksimal_diskon'] > 0 && $diskon > $voucher_aktif['maksimal_diskon']) {
+                            $diskon = $voucher_aktif['maksimal_diskon'];
+                        }
+                    } else {
+                        $diskon = $voucher_aktif['nilai_diskon'];
+                    }
+                }
+            }
+            if ($diskon > $total_belanja) $diskon = $total_belanja;
+            $total_bayar = $total_belanja - $diskon;
+            ?>
+
+            <?php if ($ada_masalah_stok || (isset($_GET['pesan']) && $_GET['pesan'] === 'stok_habis')) : ?>
+                <div class="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm font-semibold">
+                    Ada produk dengan stok habis atau melebihi stok tersedia. Hapus atau sesuaikan jumlah sebelum checkout.
+                </div>
+            <?php endif; ?>
+
+            <?php if ($voucher_err !== ''): ?>
+                <div class="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm font-semibold">
+                    <i class="fa-solid fa-circle-exclamation mr-1"></i> <?= htmlspecialchars($voucher_err); ?>
+                </div>
+            <?php endif; ?>
+
+            <?php if ($voucher_msg !== ''): ?>
+                <div class="mb-4 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl text-sm font-semibold">
+                    <i class="fa-solid fa-circle-check mr-1"></i> <?= htmlspecialchars($voucher_msg); ?>
+                </div>
+            <?php endif; ?>
             
             <div id="tampilan-keranjang" class="bg-white rounded-2xl shadow-soft border border-gray-400 overflow-hidden">
                 <div class="p-6">
@@ -48,34 +195,37 @@ if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
                             </tr>
                         </thead>
                         <tbody>
-                            <?php
-                            $total_belanja = 0;
-                            foreach ($_SESSION['keranjang'] as $id_produk => $qty) {
-                                $query = mysqli_query($koneksi, "SELECT * FROM product WHERE id_product = '$id_produk'");
-                                $p = mysqli_fetch_assoc($query);
-                                
-                                if (!$p) continue; 
-
-                                $subtotal = $p['price'] * $qty;
-                                $total_belanja += $subtotal;
+                            <?php foreach ($items_keranjang as $item) :
+                                $id_produk = $item['id_produk'];
+                                $qty = $item['qty'];
+                                $p = $item['produk'];
+                                $stok_tersedia = $item['stok_tersedia'];
+                                $stok_habis = $item['stok_habis'];
+                                $melebihi_stok = $item['melebihi_stok'];
+                                $subtotal = $item['subtotal'];
                             ?>
-                            <tr class="border-b" id="row-<?= $id_produk; ?>">
+                            <tr class="border-b <?= $stok_habis ? 'bg-red-50/40' : ''; ?>" id="row-<?= $id_produk; ?>">
                                 <td class="py-4">
-                                    <p class="font-semibold text-primary"><?= $p['name_product']; ?></p>
+                                    <p class="font-semibold text-primary"><?= htmlspecialchars($p['name_product']); ?></p>
                                     <p class="text-xs text-gray-400">Rp <?= number_format($p['price'], 0, ',', '.'); ?> / item</p>
+                                    <?php if ($stok_habis): ?>
+                                        <p class="text-xs font-bold text-red-600 mt-1">Stok habis</p>
+                                    <?php elseif ($melebihi_stok): ?>
+                                        <p class="text-xs font-bold text-red-600 mt-1">Stok tersisa <?= $stok_tersedia; ?></p>
+                                    <?php endif; ?>
                                 </td>
                                 
                                 <td class="py-4 text-center">
                                     <div class="flex items-center justify-center gap-2">
-                                        <button type="button" onclick="updateQty(<?= $id_produk; ?>, -1, <?= $p['stock']; ?>)" class="w-7 h-7 rounded bg-gray-100 text-primary hover:bg-gray-200 transition">
+                                        <button type="button" onclick="updateQty(<?= $id_produk; ?>, -1, <?= $stok_tersedia; ?>)" class="w-7 h-7 rounded bg-gray-100 text-primary hover:bg-gray-200 transition">
                                             <i class="fa-solid fa-minus text-xs"></i>
                                         </button>
                                         
-                                        <input type="number" id="qty-<?= $id_produk; ?>" value="<?= $qty; ?>" 
-                                            onchange="updateQty(<?= $id_produk; ?>, 0, <?= $p['stock']; ?>)" 
+                                        <input type="number" id="qty-<?= $id_produk; ?>" value="<?= $qty; ?>" min="0" max="<?= $stok_tersedia; ?>" <?= $stok_habis ? 'readonly' : ''; ?>
+                                            onchange="updateQty(<?= $id_produk; ?>, 0, <?= $stok_tersedia; ?>)" 
                                             class="w-12 text-center py-1 border border-gray-300 rounded-lg text-sm font-bold text-primary focus:ring-2 focus:ring-secondary outline-none">
                                         
-                                        <button type="button" onclick="updateQty(<?= $id_produk; ?>, 1, <?= $p['stock']; ?>)" class="w-7 h-7 rounded bg-gray-100 text-primary hover:bg-gray-200 transition">
+                                        <button type="button" onclick="updateQty(<?= $id_produk; ?>, 1, <?= $stok_tersedia; ?>)" <?= $stok_habis ? 'disabled' : ''; ?> class="w-7 h-7 rounded bg-gray-100 text-primary transition <?= $stok_habis ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-200'; ?>">
                                             <i class="fa-solid fa-plus text-xs"></i>
                                         </button>
                                     </div>
@@ -91,30 +241,105 @@ if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
                                     </button>
                                 </td>
                             </tr>
-                            <?php } ?>
+                            <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
 
+                <!-- BAGIAN VOUCHER -->
+                <div class="px-6 pb-6">
+                    <div class="bg-blue-50/60 border-2 border-dashed border-blue-200 rounded-2xl p-4">
+                        <div class="flex items-center gap-2 mb-3">
+                            <i class="fa-solid fa-ticket text-secondary"></i>
+                            <h3 class="font-bold text-primary text-sm">Voucher Diskon</h3>
+                        </div>
+
+                        <?php if ($voucher_aktif): ?>
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3 rounded-xl border border-blue-200">
+                                <div>
+                                    <p class="font-extrabold text-primary text-sm tracking-wide"><?= htmlspecialchars($voucher_aktif['kode_voucher']); ?></p>
+                                    <p class="text-xs text-gray-500">
+                                        Diskon:
+                                        <?= $voucher_aktif['tipe_diskon'] === 'PERSEN' ? $voucher_aktif['nilai_diskon'] . '%' : 'Rp ' . number_format($voucher_aktif['nilai_diskon'], 0, ',', '.'); ?>
+                                        <?php if ($voucher_aktif['maksimal_diskon'] > 0): ?>
+                                            (Maks Rp <?= number_format($voucher_aktif['maksimal_diskon'], 0, ',', '.'); ?>)
+                                        <?php endif; ?>
+                                    </p>
+                                </div>
+                                <form method="POST">
+                                    <button type="submit" name="lepas_voucher" class="text-red-500 hover:text-red-700 text-xs font-bold border border-red-200 bg-red-50 px-3 py-1.5 rounded-lg transition">
+                                        <i class="fa-solid fa-xmark mr-1"></i> Lepas
+                                    </button>
+                                </form>
+                            </div>
+                        <?php else: ?>
+                            <form method="POST" class="flex flex-col sm:flex-row gap-2">
+                                <input type="text" name="kode_voucher" placeholder="Masukkan kode voucher (contoh: HEMAT10)"
+                                       class="flex-1 px-4 py-2.5 rounded-xl border-2 border-gray-200 focus:border-secondary focus:outline-none text-sm uppercase font-semibold">
+                                <button type="submit" name="pakai_voucher"
+                                        class="bg-primary text-white px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-secondary transition shadow-sm whitespace-nowrap">
+                                    Pakai Voucher
+                                </button>
+                            </form>
+
+                            <?php if (!empty($daftar_voucher)): ?>
+                                <div class="mt-3 pt-3 border-t border-blue-200/60">
+                                    <p class="text-[11px] text-gray-500 mb-2">Voucher tersedia:</p>
+                                    <div class="flex flex-wrap gap-2">
+                                        <?php foreach ($daftar_voucher as $v): ?>
+                                            <button type="button"
+                                                    onclick="isiKodeVoucher('<?= htmlspecialchars($v['kode_voucher']); ?>')"
+                                                    class="text-[11px] font-bold px-2.5 py-1 rounded-lg border border-blue-300 bg-white text-primary hover:bg-blue-100 transition">
+                                                <?= htmlspecialchars($v['kode_voucher']); ?> —
+                                                <?= $v['tipe_diskon'] === 'PERSEN' ? $v['nilai_diskon'] . '%' : 'Rp ' . number_format($v['nilai_diskon'], 0, ',', '.'); ?>
+                                            </button>
+                                        <?php endforeach; ?>
+                                    </div>
+                                </div>
+                            <?php endif; ?>
+                        <?php endif; ?>
+                    </div>
+                </div>
+
+                <!-- RINGKASAN & TOTAL -->
                 <div class="bg-gray-50 p-6 flex flex-col md:flex-row justify-between items-center border-t border-gray-200 gap-4">
-                    <div class="w-full md:w-auto text-center md:text-left">
-                        <p class="text-sm text-gray-500">Total Pembayaran</p>
-                        <p class="text-2xl font-extrabold text-primary" id="total-belanja-tampil">
-                            Rp <?= number_format($total_belanja, 0, ',', '.'); ?>
-                        </p>
+                    <div class="w-full md:w-auto text-center md:text-left space-y-1">
+                        <div class="flex justify-between md:justify-start md:gap-6 text-sm text-gray-500">
+                            <span>Subtotal Produk</span>
+                            <span class="font-bold text-gray-700" id="subtotal-produk-tampil">Rp <?= number_format($total_belanja, 0, ',', '.'); ?></span>
+                        </div>
+
+                        <?php if ($diskon > 0): ?>
+                            <div class="flex justify-between md:justify-start md:gap-6 text-sm text-green-600">
+                                <span>Diskon Voucher</span>
+                                <span class="font-bold" id="diskon-tampil">- Rp <?= number_format($diskon, 0, ',', '.'); ?></span>
+                            </div>
+                        <?php endif; ?>
+
+                        <div class="pt-1 border-t border-gray-200">
+                            <p class="text-xs text-gray-500">Total Pembayaran</p>
+                            <p class="text-2xl font-extrabold text-primary" id="total-belanja-tampil">
+                                Rp <?= number_format($total_bayar, 0, ',', '.'); ?>
+                            </p>
+                        </div>
                     </div>
                     
                     <div class="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
-                        <button type="button" onclick="checkout()" class="bg-primary text-white px-8 py-3 rounded-xl font-bold hover:bg-secondary transition w-full sm:w-auto">
-                            Checkout Semua
-                        </button>
+                        <?php if ($ada_masalah_stok): ?>
+                            <button type="button" disabled class="bg-gray-300 text-gray-600 px-8 py-3 rounded-xl font-bold cursor-not-allowed w-full sm:w-auto">
+                                Checkout Semua
+                            </button>
+                        <?php else: ?>
+                            <button type="button" onclick="checkout()" class="bg-primary text-white px-8 py-3 rounded-xl font-bold hover:bg-secondary transition w-full sm:w-auto">
+                                Checkout Semua
+                            </button>
+                        <?php endif; ?>
                     </div>
                 </div>
             </div>
         <?php endif; ?>
     </main>
 
-    <!-- ================= POPUP KONFIRMASI HAPUS ================= -->
     <div id="deleteModal" class="fixed inset-0 z-[100] hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4 transition-opacity duration-300">
         <div class="bg-white rounded-[2rem] p-8 max-w-sm w-full text-center relative overflow-hidden shadow-2xl">
             <div class="w-20 h-20 mx-auto bg-red-50 rounded-full flex items-center justify-center mb-4 border-4 border-white shadow-sm">
@@ -131,12 +356,17 @@ if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
         </div>
     </div>
 
-    <!-- ================= JAVASCRIPT AJAX ================= -->
     <script>
-        // Variabel untuk menyimpan ID produk yang akan dihapus
         let productToDelete = null;
 
-        // Fungsi untuk Update Jumlah (Plus/Minus/Ketik Manual)
+        function isiKodeVoucher(kode) {
+            const input = document.querySelector('input[name="kode_voucher"]');
+            if (input) {
+                input.value = kode;
+                input.focus();
+            }
+        }
+
         function updateQty(idProduk, change, maxStock) {
             const input = document.getElementById('qty-' + idProduk);
             let currentVal = parseInt(input.value);
@@ -146,7 +376,10 @@ if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
                 newVal = currentVal + change;
             }
 
-            if (newVal > maxStock) {
+            if (maxStock <= 0 && newVal > 0) {
+                alert('Stok produk habis.');
+                newVal = 0;
+            } else if (newVal > maxStock) {
                 alert('Jumlah melebihi stok yang tersedia!');
                 input.value = maxStock;
                 newVal = maxStock;
@@ -161,26 +394,31 @@ if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
             formData.append('id_produk', idProduk);
             formData.append('jumlah', newVal);
 
-            // Pastikan path file PHP ini benar (sesuaikan folder action jika perlu)
             fetch('updatekeranjang.php', {
                 method: 'POST',
                 body: formData
             })
             .then(response => response.json())
             .then(data => {
-                if (newVal === 0) {
-                    document.getElementById('row-' + idProduk).remove();
-                    cekKeranjangKosong();
-                } else {
-                    const price = parseInt(document.getElementById('subtotal-' + idProduk).getAttribute('data-price'));
-                    const subtotalBaru = price * newVal;
-                    document.getElementById('subtotal-' + idProduk).innerText = 'Rp ' + subtotalBaru.toLocaleString('id-ID');
+                if (data.status === 'error') {
+                    alert(data.message);
+                    window.location.reload();
+                    return;
                 }
+                if (newVal === 0) {
+                    window.location.reload();
+                    return;
+                }
+                const price = parseInt(document.getElementById('subtotal-' + idProduk).getAttribute('data-price'));
+                const subtotalBaru = price * newVal;
+                document.getElementById('subtotal-' + idProduk).innerText = 'Rp ' + subtotalBaru.toLocaleString('id-ID');
                 hitungTotal();
+                if (newVal <= maxStock && document.querySelector('button[disabled]')) {
+                    window.location.reload();
+                }
             });
         }
 
-        // 1. Fungsi saat tombol tong sampah diklik (Membuka Popup)
         function hapusBarang(idProduk) {
             productToDelete = idProduk;
             const modal = document.getElementById('deleteModal');
@@ -188,7 +426,6 @@ if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
             modal.classList.add('flex');
         }
 
-        // 2. Fungsi saat tombol "Batal" di popup diklik
         function closeDeleteModal() {
             const modal = document.getElementById('deleteModal');
             modal.classList.add('hidden');
@@ -196,25 +433,19 @@ if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
             productToDelete = null;
         }
 
-        // 3. Fungsi saat tombol "Ya, Hapus" di popup diklik
         function confirmDelete() {
             if (!productToDelete) return;
 
             const formData = new FormData();
             formData.append('hapus', productToDelete);
 
-            // Pastikan path file PHP ini benar
-            fetch('update_keranjang.php', {
+            fetch('updatekeranjang.php', {
                 method: 'POST',
                 body: formData
             })
             .then(response => response.json())
             .then(data => {
-                // Hapus baris tabel secara realtime
-                document.getElementById('row-' + productToDelete).remove();
-                hitungTotal();
-                cekKeranjangKosong();
-                closeDeleteModal();
+                window.location.reload();
             });
         }
 
@@ -229,7 +460,17 @@ if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
                 total += (price * qty);
             });
 
-            document.getElementById('total-belanja-tampil').innerText = 'Rp ' + total.toLocaleString('id-ID');
+            const subtotalEl = document.getElementById('subtotal-produk-tampil');
+            if (subtotalEl) subtotalEl.innerText = 'Rp ' + total.toLocaleString('id-ID');
+
+            // Karena perubahan qty bisa membuat voucher tidak memenuhi minimal, reload otomatis jika voucher ada
+            <?php if ($voucher_aktif): ?>
+            // Simpelnya: langsung reload agar PHP menghitung ulang diskon dengan benar
+            setTimeout(() => window.location.reload(), 300);
+            <?php else: ?>
+            const totalEl = document.getElementById('total-belanja-tampil');
+            if (totalEl) totalEl.innerText = 'Rp ' + total.toLocaleString('id-ID');
+            <?php endif; ?>
         }
 
         function cekKeranjangKosong() {

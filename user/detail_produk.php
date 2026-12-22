@@ -16,19 +16,20 @@ if (!isset($_GET['id']) || empty($_GET['id'])) {
 
 $id_produk = (int)$_GET['id'];
 
-// Ambil data produk + data agent (Menggunakan LEFT JOIN agar aman jika id_agent bermasalah)
-$query = "SELECT product.*, users.username AS agent_name, users.no_hp AS agent_hp, users.depot 
+$query = "SELECT product.*, users.username AS agent_name, users.depot 
           FROM product 
           LEFT JOIN users ON product.id_agent = users.id_user 
           WHERE product.id_product = '$id_produk'";
 $result = mysqli_query($koneksi, $query);
 $produk = mysqli_fetch_assoc($result);
 
-// JIKA PRODUK TIDAK DITEMUKAN
 if (!$produk) {
     echo "<script>alert('Produk dengan ID $id_produk tidak ditemukan di database!'); window.location='katalog.php';</script>";
     exit();
 }
+
+$stok_produk = max(0, (int)$produk['stock']);
+$stok_habis = $stok_produk <= 0;
 ?>
 
 <!DOCTYPE html>
@@ -39,11 +40,11 @@ if (!$produk) {
     <title><?= htmlspecialchars($produk['name_product']); ?> - GalonKu</title>
     <?php include '../layout/assets.php'; ?>
 </head>
-<body class="font-sans antialiased bg-surface">
+<body class="font-sans antialiased bg-surface flex flex-col min-h-screen">
 
     <?php include '../layout/navbar.php'; ?>
 
-    <main class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8">
+    <main class="flex-grow w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8">
 
         <div class="mb-5 text-sm">
             <a href="katalog.php" class="text-gray-500 hover:text-primary transition font-medium flex items-center gap-1">
@@ -51,13 +52,10 @@ if (!$produk) {
             </a>
         </div>
 
-        <!-- CARD UTAMA DENGAN GARIS TEBAL -->
         <div class="bg-white rounded-3xl shadow-sm border-2 border-gray-200 overflow-hidden hover:shadow-md transition-shadow">
             <div class="flex flex-col md:flex-row">
                 
-                <!-- Bagian Gambar Produk -->
                 <div class="md:w-2/5 bg-gray-50 p-8 flex items-center justify-center min-h-[300px] border-b-2 md:border-b-0 md:border-r-2 border-gray-200">
-                    <!-- PERBAIKAN: Mengarah ke folder ../poto/ -->
                     <?php if (!empty($produk['img']) && is_string($produk['img']) && strpos($produk['img'], 'dummy') === false) { ?>
                         <img src="../poto/<?= $produk['img']; ?>" class="w-full h-full max-h-[300px] object-contain drop-shadow-lg" alt="<?= htmlspecialchars($produk['name_product']); ?>">
                     <?php } else { ?>
@@ -65,7 +63,6 @@ if (!$produk) {
                     <?php } ?>
                 </div>
 
-                <!-- Bagian Detail Produk -->
                 <div class="md:w-3/5 p-6 md:p-8 flex flex-col justify-center">
                     
                     <span class="bg-blue-50 text-secondary border border-blue-100 text-xs font-bold px-3 py-1 rounded-full w-max mb-3">
@@ -76,7 +73,6 @@ if (!$produk) {
                         <?= htmlspecialchars($produk['name_product']); ?>
                     </h1>
 
-                    <!-- Info Agent / Depot -->
                     <div class="flex flex-wrap items-center gap-2 text-sm mb-5 bg-gray-50 p-3 rounded-xl border border-gray-100">
                         <i class="fa-solid fa-store text-secondary"></i> 
                         
@@ -87,15 +83,6 @@ if (!$produk) {
                             </a>
                         <?php } else { ?>
                             <span class="font-bold text-gray-700">GalonKu Pusat</span>
-                        <?php } ?>
-                        
-                        <!-- FITUR HUBUNGI AGENT -->
-                        <?php if (!empty($produk['agent_hp'])) { ?>
-                            <a href="https://wa.me/62<?= preg_replace('/^0/', '', $produk['agent_hp']); ?>?text=Halo%20<?= urlencode($produk['agent_name']); ?>,%20saya%20tertarik%20dengan%20produk%20<?= urlencode($produk['name_product']); ?>" 
-                               target="_blank" 
-                               class="ml-auto bg-green-100 text-green-700 hover:bg-green-200 border border-green-200 px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1">
-                                <i class="fa-brands fa-whatsapp"></i> Chat
-                            </a>
                         <?php } ?>
                     </div>
 
@@ -112,46 +99,57 @@ if (!$produk) {
                         </p>
                     </div>
 
-                    <!-- Stok & Input Jumlah -->
                     <div class="flex flex-col sm:flex-row sm:items-center gap-4 mb-6">
                         <div class="flex items-center gap-2 text-sm font-medium text-gray-600">
                             <i class="fa-solid fa-boxes-stacked text-secondary"></i>
-                            Stok: <span class="font-bold text-primary text-base"><?= $produk['stock']; ?></span>
+                            Stok:
+                            <?php if ($stok_habis): ?>
+                                <span class="bg-red-100 text-red-700 text-xs font-bold px-2.5 py-0.5 rounded-md">Stok Habis</span>
+                            <?php else: ?>
+                                <span class="font-bold text-primary text-base"><?= $stok_produk; ?></span>
+                            <?php endif; ?>
                         </div>
 
                         <div class="flex items-center gap-3">
                             <span class="text-sm font-bold text-primary">Jumlah:</span>
                             <div class="flex items-center bg-gray-100 rounded-xl border border-gray-200">
-                                <button onclick="changeQty(-1)" class="w-10 h-10 flex items-center justify-center text-primary hover:bg-gray-200 rounded-l-xl transition">
+                                <button type="button" onclick="changeQty(-1)" <?= $stok_habis ? 'disabled' : ''; ?> class="w-10 h-10 flex items-center justify-center text-primary rounded-l-xl transition <?= $stok_habis ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-200'; ?>">
                                     <i class="fa-solid fa-minus text-xs"></i>
                                 </button>
-                                <input id="qty" type="number" value="1" min="1" max="<?= $produk['stock']; ?>" readonly
+                                <input id="qty" type="number" value="<?= $stok_habis ? 0 : 1; ?>" min="<?= $stok_habis ? 0 : 1; ?>" max="<?= $stok_produk; ?>" readonly
                                     class="w-12 h-10 text-center bg-transparent font-bold text-primary outline-none">
-                                <button onclick="changeQty(1)" class="w-10 h-10 flex items-center justify-center text-primary hover:bg-gray-200 rounded-r-xl transition">
+                                <button type="button" onclick="changeQty(1)" <?= $stok_habis ? 'disabled' : ''; ?> class="w-10 h-10 flex items-center justify-center text-primary rounded-r-xl transition <?= $stok_habis ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-200'; ?>">
                                     <i class="fa-solid fa-plus text-xs"></i>
                                 </button>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Tombol Aksi -->
-                    <div class="flex flex-col sm:flex-row gap-3 pt-4 border-t-2 border-gray-100">
-                        <form action="../action/actionkeranjang.php" method="POST" class="flex-1">
-                            <input type="hidden" name="id_produk" value="<?= $produk['id_product']; ?>">
-                            <input type="hidden" name="qty" id="qty_hidden" value="1">
-                            
-                            <button type="submit" name="tambah_keranjang" 
-                                class="w-full bg-primary text-white py-3.5 rounded-xl font-bold hover:bg-secondary transition shadow-md flex items-center justify-center gap-2">
-                                <i class="fa-solid fa-cart-plus"></i>
-                                Tambah ke Keranjang
-                            </button>
-                        </form>
+                    <?php if (isset($_GET['pesan']) && $_GET['pesan'] === 'stok_habis'): ?>
+                        <p class="mb-4 text-sm font-semibold text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-2.5">Stok produk habis, tidak dapat dimasukkan ke keranjang.</p>
+                    <?php elseif (isset($_GET['pesan']) && $_GET['pesan'] === 'stok_kurang'): ?>
+                        <p class="mb-4 text-sm font-semibold text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-2.5">Jumlah melebihi stok yang tersedia.</p>
+                    <?php endif; ?>
 
-                        <button onclick="buyNow()" 
-                            class="flex-1 bg-support text-primary py-3.5 rounded-xl font-bold hover:bg-blue-300 transition shadow-md flex items-center justify-center gap-2">
-                            <i class="fa-solid fa-bolt"></i>
-                            Beli Langsung
-                        </button>
+                    <div class="flex flex-col sm:flex-row gap-3 pt-4 border-t-2 border-gray-100">
+                        <form action="../action/actionkeranjang.php" method="POST" class="w-full">
+                            <input type="hidden" name="id_produk" value="<?= $produk['id_product']; ?>">
+                            <input type="hidden" name="qty" id="qty_hidden" value="<?= $stok_habis ? 0 : 1; ?>">
+                            
+                            <?php if ($stok_habis): ?>
+                                <button type="button" disabled
+                                    class="w-full bg-gray-300 text-gray-600 py-3.5 rounded-xl font-bold cursor-not-allowed flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-ban"></i>
+                                    Stok Habis
+                                </button>
+                            <?php else: ?>
+                                <button type="submit" name="tambah_keranjang" 
+                                    class="w-full bg-primary text-white py-3.5 rounded-xl font-bold hover:bg-secondary transition shadow-md flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-cart-plus"></i>
+                                    Tambah ke Keranjang
+                                </button>
+                            <?php endif; ?>
+                        </form>
                     </div>
 
                 </div>
@@ -160,14 +158,12 @@ if (!$produk) {
 
     </main>
 
-    <!-- ================= JAVASCRIPT ================= -->
     <script>
-        const hargaProduk = <?= $produk['price']; ?>;
-        const stokProduk  = <?= $produk['stock']; ?>;
-        const namaProduk  = "<?= htmlspecialchars($produk['name_product']); ?>";
-        const idProduk    = <?= $produk['id_product']; ?>;
+        const stokProduk = <?= $stok_produk; ?>;
 
         function changeQty(delta) {
+            if (stokProduk <= 0) return;
+
             const input = document.getElementById('qty');
             let val = parseInt(input.value) + delta;
             
@@ -180,15 +176,6 @@ if (!$produk) {
             
             document.getElementById('qty_hidden').value = val;
         }
-
-        function buyNow() {
-            const qty = parseInt(document.getElementById('qty').value);
-            const total = hargaProduk * qty;
-            
-            alert(`🛒 Beli Langsung:\n${namaProduk}\nJumlah: ${qty}\nTotal: Rp ${total.toLocaleString('id-ID')}`);
-        }
-
-        document.querySelector('input[type=number]').addEventListener('keydown', e => e.preventDefault());
     </script>
 
     <?php include '../layout/footer.php'; ?>

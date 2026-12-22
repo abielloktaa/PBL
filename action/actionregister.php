@@ -4,11 +4,16 @@ include __DIR__ . '/../koneksi.php';
 
 // Ambil data langsung dari form
 $username = $_POST['username'];
-$password = $_POST['password'];
+$password = $_POST['password'] ?? '';
 $no_hp    = $_POST['no_hp'];
 $email    = $_POST['email'];
 $address  = $_POST['address'];
 $depot    = $_POST['depot'];
+
+if (mb_strlen($password, 'UTF-8') < 6) {
+    header("location:../register.php?pesan=gagal");
+    exit;
+}
 
 // Hash password sebelum disimpan
 $password_hash = password_hash($password, PASSWORD_DEFAULT);
