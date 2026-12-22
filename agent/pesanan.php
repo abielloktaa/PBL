@@ -3,7 +3,7 @@ session_start();
 include __DIR__ . '/../koneksi.php';
 
 if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "2") {
-    header("location:../index.php?pesan=akses_ditolak");
+    header("location:../login.php?pesan=akses_ditolak");
     exit();
 }
 
@@ -12,26 +12,37 @@ $pesan_sukses = false;
 
 // Proses update status pesanan
 if (isset($_POST['update_status_order'])) {
-    $id_order = mysqli_real_escape_string($koneksi, $_POST['id_order']);
+    $id_order = (int) ($_POST['id_order'] ?? 0);
     $status_baru = mysqli_real_escape_string($koneksi, $_POST['status_baru']);
-    
-    $query_update = "UPDATE order_detail SET status = '$status_baru' WHERE id_order = '$id_order'";
-    if (mysqli_query($koneksi, $query_update)) {
-        $pesan_sukses = true; 
+
+    $cek_owner = mysqli_query($koneksi, "SELECT id_order FROM orders WHERE id_order = '$id_order' AND id_agent = '$id_user' LIMIT 1");
+    if ($cek_owner && mysqli_num_rows($cek_owner) > 0) {
+        $query_update = "UPDATE order_detail SET status = '$status_baru' WHERE id_order = '$id_order'";
+        if (mysqli_query($koneksi, $query_update)) {
+            $pesan_sukses = true;
+        }
     }
 }
 
 // Proses tolak/hapus pesanan
 if (isset($_GET['tolak'])) {
-    $id_hapus = mysqli_real_escape_string($koneksi, $_GET['tolak']);
-    
-    mysqli_query($koneksi, "DELETE FROM history WHERE id_order = '$id_hapus'");
-    mysqli_query($koneksi, "DELETE FROM order_detail WHERE id_order = '$id_hapus'");
-    $hapus_order = mysqli_query($koneksi, "DELETE FROM orders WHERE id_order = '$id_hapus' AND id_agent = '$id_user'");
-    
-    if ($hapus_order) {
-        $_SESSION['alert_type'] = 'success';
-        $_SESSION['alert_msg']  = 'Pesanan berhasil ditolak dan dihapus!';
+    $id_hapus = (int) $_GET['tolak'];
+
+    $cek_owner = mysqli_query($koneksi, "SELECT id_order FROM orders WHERE id_order = '$id_hapus' AND id_agent = '$id_user' LIMIT 1");
+    if ($cek_owner && mysqli_num_rows($cek_owner) > 0) {
+        mysqli_query($koneksi, "DELETE FROM history WHERE id_order = '$id_hapus'");
+        mysqli_query($koneksi, "DELETE FROM order_detail WHERE id_order = '$id_hapus'");
+        $hapus_order = mysqli_query($koneksi, "DELETE FROM orders WHERE id_order = '$id_hapus' AND id_agent = '$id_user'");
+
+        if ($hapus_order) {
+            $_SESSION['alert_type'] = 'success';
+            $_SESSION['alert_msg']  = 'Pesanan berhasil ditolak dan dihapus!';
+            header("location: pesanan.php");
+            exit();
+        }
+    } else {
+        $_SESSION['alert_type'] = 'error';
+        $_SESSION['alert_msg']  = 'Pesanan tidak ditemukan atau Anda tidak memiliki akses.';
         header("location: pesanan.php");
         exit();
     }

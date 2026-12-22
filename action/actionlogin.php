@@ -15,6 +15,7 @@ if (isset($_POST['username']) && isset($_POST['password'])) {
         
         // Verifikasi Password
         if (password_verify($password, $d['password'])) {
+            session_regenerate_id(true);
             
             // Set Session
             $_SESSION['username'] = $d['username'];

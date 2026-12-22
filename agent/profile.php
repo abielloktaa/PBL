@@ -1,9 +1,10 @@
 <?php
 session_start();
 include __DIR__ . '/../koneksi.php';
+require_once __DIR__ . '/../media_helper.php';
 
 if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "2") {
-    header("location:../index.php?pesan=akses_ditolak");
+    header("location:../login.php?pesan=akses_ditolak");
     exit();
 }
 
@@ -52,8 +53,8 @@ $_SESSION['username'] = $user['username'];
                         
                         <div class="z-10 relative">
                             <div class="w-32 h-32 mx-auto rounded-full bg-gray-100 border-4 border-surface shadow-sm flex items-center justify-center overflow-hidden mb-4">
-                                <?php if (!empty($user['foto']) && strpos($user['foto'], 'dummy') === false) { ?>
-                                    <img src="../poto/<?= $user['foto']; ?>" class="w-full h-full object-cover">
+                                <?php if (media_has_image($user['foto'])) { ?>
+                                    <img src="<?= htmlspecialchars(media_url($user['foto'], '../poto/', 'w_300,c_limit,q_auto')); ?>" loading="lazy" decoding="async" class="w-full h-full object-cover" alt="<?= htmlspecialchars($user['username']); ?>">
                                 <?php } else { ?>
                                     <i class="fa-solid fa-store text-6xl text-gray-300"></i>
                                 <?php } ?>

@@ -1,9 +1,10 @@
 <?php
 session_start();
 include __DIR__ . '/../koneksi.php';
+require_once __DIR__ . '/../media_helper.php';
 
 if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
-    header("location:../index.php?pesan=akses_ditolak");
+    header("location:../login.php?pesan=akses_ditolak");
     exit();
 }
 
@@ -26,7 +27,8 @@ if (isset($_GET['hapus_riwayat'])) {
             header("location: riwayat.php?pesan=hapus_berhasil");
             exit();
         } else {
-            echo "<script>alert('Gagal menghapus riwayat: " . mysqli_error($koneksi) . "');</script>";
+            error_log("Gagal menghapus riwayat #$id_hapus: " . mysqli_error($koneksi));
+            echo "<script>alert('Gagal menghapus riwayat. Silakan coba lagi.');</script>";
         }
     } else {
         header("location: riwayat.php");
@@ -232,8 +234,8 @@ $total_gas = mysqli_fetch_assoc($result_gas)['total_gas'] ?? 0;
                 <div class="flex flex-col md:flex-row md:items-center gap-4">
                     
                     <div class="w-14 h-14 md:w-16 md:h-16 rounded-xl bg-gray-50 flex items-center justify-center flex-shrink-0 overflow-hidden border border-gray-200">
-                        <?php if (!empty($row['img']) && is_string($row['img']) && strpos($row['img'], 'dummy') === false) { ?>
-                            <img src="../poto/<?= $row['img']; ?>" class="w-full h-full object-cover" alt="<?= $row['name_product']; ?>">
+                        <?php if (media_has_image($row['img'])) { ?>
+                            <img src="<?= htmlspecialchars(media_url($row['img'], '../poto/', 'w_200,c_limit,q_auto')); ?>" loading="lazy" decoding="async" class="w-full h-full object-cover" alt="<?= htmlspecialchars($row['name_product']); ?>">
                         <?php } else { ?>
                             <i class="fa-solid fa-droplet text-secondary text-2xl"></i>
                         <?php } ?>

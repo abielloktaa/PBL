@@ -6,7 +6,11 @@ if (session_status() === PHP_SESSION_NONE) {
 $nav_username = isset($_SESSION['username']) ? $_SESSION['username'] : 'User';
 $n    = isset($_SESSION['id_role']) ? $_SESSION['id_role'] : '';
 
-$base = "/pbl/"; 
+$doc_root = str_replace('\\', '/', rtrim($_SERVER['DOCUMENT_ROOT'] ?? '', '/\\'));
+$app_root = str_replace('\\', '/', dirname(__DIR__));
+$base = ($doc_root !== '' && strpos($app_root, $doc_root) === 0)
+    ? rtrim(substr($app_root, strlen($doc_root)), '/') . '/'
+    : '/pbl/';
 ?>
 
 <style>
@@ -82,6 +86,7 @@ $base = "/pbl/";
             <?php elseif ($n == "3"): ?>
                 <a href="<?= $base ?>admin/dashboard.php" class="text-gray-300 hover:text-white hover:bg-white/10 px-4 py-2 rounded-full font-medium transition text-sm whitespace-nowrap">Dashboard</a>
                 <a href="<?= $base ?>admin/datauser.php" class="text-gray-300 hover:text-white hover:bg-white/10 px-4 py-2 rounded-full font-medium transition text-sm whitespace-nowrap">Data User</a>
+                <a href="<?= $base ?>admin/pengajuan_agent.php" class="text-gray-300 hover:text-white hover:bg-white/10 px-4 py-2 rounded-full font-medium transition text-sm whitespace-nowrap">Pengajuan Agent</a>
             <?php endif; ?>
 
         </div>
@@ -122,6 +127,7 @@ $base = "/pbl/";
                         <?php if ($n == "1"): ?>
                             <a href="<?= $base ?>user/profile.php" class="flex items-center gap-3 px-5 py-2.5 text-sm text-gray-700 hover:bg-blue-50 hover:text-primary transition font-medium"><i class="fa-solid fa-user w-4 text-secondary"></i> Profil Saya</a>
                             <a href="<?= $base ?>user/reminder.php" class="flex items-center gap-3 px-5 py-2.5 text-sm text-gray-700 hover:bg-blue-50 hover:text-primary transition font-medium"><i class="fa-solid fa-clock w-4 text-secondary"></i> Pengingat</a>
+                            <a href="<?= $base ?>user/daftar_agent.php" class="flex items-center gap-3 px-5 py-2.5 text-sm text-gray-700 hover:bg-blue-50 hover:text-primary transition font-medium"><i class="fa-solid fa-store w-4 text-secondary"></i> Daftar Jadi Agent</a>
                         <?php elseif ($n == "2"): ?>
                             <a href="<?= $base ?>agent/profile.php" class="flex items-center gap-3 px-5 py-2.5 text-sm text-gray-700 hover:bg-blue-50 hover:text-primary transition font-medium"><i class="fa-solid fa-user w-4 text-secondary"></i> Profil Depot</a>
                             <a href="<?= $base ?>agent/produk.php" class="flex items-center gap-3 px-5 py-2.5 text-sm text-gray-700 hover:bg-blue-50 hover:text-primary transition font-medium"><i class="fa-solid fa-box w-4 text-secondary"></i> Produk Saya</a>
@@ -160,6 +166,7 @@ $base = "/pbl/";
                 <a href="<?= $base ?>user/pesanan.php" class="block px-4 py-3 rounded-xl text-white font-medium hover:bg-white/10 transition">Pesanan</a>
                 <a href="<?= $base ?>user/riwayat.php" class="block px-4 py-3 rounded-xl text-white font-medium hover:bg-white/10 transition">Riwayat</a>
                 <a href="<?= $base ?>user/profile.php" class="block px-4 py-3 rounded-xl text-white font-medium hover:bg-white/10 transition"><i class="fa-solid fa-user mr-2"></i> Profil Saya</a>
+                <a href="<?= $base ?>user/daftar_agent.php" class="block px-4 py-3 rounded-xl text-white font-medium hover:bg-white/10 transition"><i class="fa-solid fa-store mr-2"></i> Daftar Jadi Agent</a>
             <?php elseif ($n == "2"): ?>
                 <a href="<?= $base ?>agent/dashboard.php" class="block px-4 py-3 rounded-xl text-white font-medium hover:bg-white/10 transition">Dashboard</a>
                 <a href="<?= $base ?>agent/produk.php" class="block px-4 py-3 rounded-xl text-white font-medium hover:bg-white/10 transition">Kelola Produk</a>
@@ -170,6 +177,7 @@ $base = "/pbl/";
             <?php elseif ($n == "3"): ?>
                 <a href="<?= $base ?>admin/dashboard.php" class="block px-4 py-3 rounded-xl text-white font-medium hover:bg-white/10 transition">Dashboard</a>
                 <a href="<?= $base ?>admin/datauser.php" class="block px-4 py-3 rounded-xl text-white font-medium hover:bg-white/10 transition">Data User</a>
+                <a href="<?= $base ?>admin/pengajuan_agent.php" class="block px-4 py-3 rounded-xl text-white font-medium hover:bg-white/10 transition">Pengajuan Agent</a>
                 <a href="<?= $base ?>admin/profile.php" class="block px-4 py-3 rounded-xl text-white font-medium hover:bg-white/10 transition"><i class="fa-solid fa-user mr-2"></i> Profil Admin</a>
             <?php endif; ?>
 

@@ -3,7 +3,7 @@ session_start();
 include __DIR__ . '/../koneksi.php';
 
 if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "2") {
-    header("location:../index.php?pesan=akses_ditolak");
+    header("location:../login.php?pesan=akses_ditolak");
     exit();
 }
 

@@ -2,8 +2,8 @@
 session_start();
 include __DIR__ . '/../koneksi.php';
 
-if (!isset($_SESSION['username'])) {
-    header("location:../index.php?pesan=akses_ditolak");
+if (!isset($_SESSION['username']) || !isset($_SESSION['id_role']) || (string) $_SESSION['id_role'] !== "3") {
+    header("location:../login.php?pesan=akses_ditolak");
     exit();
 }
 
@@ -18,6 +18,10 @@ $d_agents = mysqli_fetch_assoc($q_agents);
 
 $q_orders = mysqli_query($koneksi, "SELECT COUNT(id_order) AS total FROM orders");
 $d_orders = mysqli_fetch_assoc($q_orders);
+
+$q_pending_req = mysqli_query($koneksi, "SELECT COUNT(id_request) AS total FROM agent_requests WHERE status = 'PENDING'");
+$d_pending_req = $q_pending_req ? mysqli_fetch_assoc($q_pending_req) : ['total' => 0];
+$total_pending_req = (int) ($d_pending_req['total'] ?? 0);
 ?>
 
 <!DOCTYPE html>
@@ -40,50 +44,67 @@ $d_orders = mysqli_fetch_assoc($q_orders);
         </div>
 
         <!-- Ringkasan Statistik -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
             <div class="bg-white rounded-2xl p-6 shadow-sm border-2 border-gray-200">
-                <div class="flex items-center gap-4 mb-4">
-                    <div class="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center text-blue-600">
-                        <i class="fa-solid fa-users text-xl"></i>
+                <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center text-blue-700 flex-shrink-0">
+                        <i class="fa-solid fa-users text-xl" aria-hidden="true"></i>
                     </div>
                     <div>
-                        <p class="text-sm text-gray-500 font-medium">Total Konsumen</p>
+                        <p class="text-sm text-gray-600 font-medium">Total Konsumen</p>
                         <p class="text-2xl font-extrabold text-primary"><?= $d_users['total'] ?? 0; ?></p>
                     </div>
                 </div>
             </div>
 
             <div class="bg-white rounded-2xl p-6 shadow-sm border-2 border-gray-200">
-                <div class="flex items-center gap-4 mb-4">
-                    <div class="w-12 h-12 rounded-xl bg-purple-100 flex items-center justify-center text-purple-600">
-                        <i class="fa-solid fa-store text-xl"></i>
+                <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center text-secondary flex-shrink-0">
+                        <i class="fa-solid fa-store text-xl" aria-hidden="true"></i>
                     </div>
                     <div>
-                        <p class="text-sm text-gray-500 font-medium">Total Agent Depot</p>
+                        <p class="text-sm text-gray-600 font-medium">Total Agent Depot</p>
                         <p class="text-2xl font-extrabold text-primary"><?= $d_agents['total'] ?? 0; ?></p>
                     </div>
                 </div>
             </div>
 
             <div class="bg-white rounded-2xl p-6 shadow-sm border-2 border-gray-200">
-                <div class="flex items-center gap-4 mb-4">
-                    <div class="w-12 h-12 rounded-xl bg-green-100 flex items-center justify-center text-green-600">
-                        <i class="fa-solid fa-receipt text-xl"></i>
+                <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-green-100 flex items-center justify-center text-green-700 flex-shrink-0">
+                        <i class="fa-solid fa-receipt text-xl" aria-hidden="true"></i>
                     </div>
                     <div>
-                        <p class="text-sm text-gray-500 font-medium">Total Transaksi</p>
+                        <p class="text-sm text-gray-600 font-medium">Total Transaksi</p>
                         <p class="text-2xl font-extrabold text-primary"><?= $d_orders['total'] ?? 0; ?></p>
                     </div>
                 </div>
             </div>
+
+            <a href="pengajuan_agent.php" class="block bg-white rounded-2xl p-6 shadow-sm border-2 border-gray-200 hover:border-primary transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary">
+                <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-amber-100 flex items-center justify-center text-amber-800 flex-shrink-0">
+                        <i class="fa-solid fa-user-clock text-xl" aria-hidden="true"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-600 font-medium">Pengajuan Pending</p>
+                        <p class="text-2xl font-extrabold text-primary"><?= $total_pending_req; ?></p>
+                    </div>
+                </div>
+            </a>
         </div>
 
-        <div class="bg-white rounded-2xl shadow-sm border-2 border-gray-200 p-8 text-center">
+        <div class="bg-white rounded-2xl shadow-sm border-2 border-gray-200 p-6 sm:p-8 text-center">
             <h2 class="text-xl font-bold text-primary mb-2">Selamat Datang di Panel Admin</h2>
-            <p class="text-gray-500 mb-6">Anda memiliki akses penuh untuk mengelola pengguna dan sistem GalonKu.</p>
-            <a href="users.php" class="inline-block bg-primary text-white px-6 py-3 rounded-xl font-bold hover:bg-secondary transition shadow-md">
-                <i class="fa-solid fa-users-gear mr-2"></i> Kelola Pengguna
-            </a>
+            <p class="text-gray-600 mb-6">Anda memiliki akses penuh untuk mengelola pengguna dan meninjau pengajuan agent GalonKu.</p>
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+                <a href="datauser.php" class="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center bg-primary text-white px-6 py-3 rounded-xl font-bold hover:bg-secondary transition">
+                    <i class="fa-solid fa-users-gear mr-2" aria-hidden="true"></i> Kelola Pengguna
+                </a>
+                <a href="pengajuan_agent.php" class="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center bg-white text-primary border-2 border-primary px-6 py-3 rounded-xl font-bold hover:bg-primary hover:text-white transition">
+                    <i class="fa-solid fa-user-check mr-2" aria-hidden="true"></i> Tinjau Pengajuan Agent<?= $total_pending_req > 0 ? " ($total_pending_req)" : ''; ?>
+                </a>
+            </div>
         </div>
 
     </main>

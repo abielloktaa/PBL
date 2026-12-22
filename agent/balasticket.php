@@ -39,7 +39,7 @@ $q_tiket = mysqli_query($koneksi, "
     FROM tickets t
     LEFT JOIN orders o ON t.id_order = o.id_order
     LEFT JOIN users u ON t.id_user = u.id_user
-    WHERE t.ticket_token = '$token_esc'
+    WHERE t.ticket_token = '$token_esc' AND t.id_agent = '$id_agent'
     LIMIT 1
 ");
 $tiket = mysqli_fetch_assoc($q_tiket);

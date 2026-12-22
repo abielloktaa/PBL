@@ -3,7 +3,7 @@ session_start();
 include __DIR__ . '/../koneksi.php';
 
 if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "2") {
-    header("location:../index.php?pesan=akses_ditolak");
+    header("location:../login.php?pesan=akses_ditolak");
     exit();
 }
 
@@ -23,7 +23,8 @@ if (isset($_GET['hapus_invoice'])) {
             header("location: riwayat.php?pesan=hapus_berhasil");
             exit();
         } else {
-            echo "<script>alert('Gagal menghapus pesanan: " . mysqli_error($koneksi) . "');</script>";
+            error_log("Gagal menghapus pesanan #$id_hapus: " . mysqli_error($koneksi));
+            echo "<script>alert('Gagal menghapus pesanan. Silakan coba lagi.');</script>";
         }
     } else {
         header("location: riwayat.php?pesan=akses_ditolak");

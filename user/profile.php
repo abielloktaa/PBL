@@ -10,6 +10,7 @@ if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
 
 // 3. Panggil koneksi database
 include __DIR__ . '/../koneksi.php';
+require_once __DIR__ . '/../media_helper.php';
 
 $id_user = $_SESSION['id_user'];
 
@@ -67,8 +68,8 @@ $no_hp        = $user['no_hp'] ?? '';
                         
                         <div class="z-10 relative">
                             <div class="w-32 h-32 mx-auto rounded-full bg-gray-100 border-4 border-surface shadow-sm flex items-center justify-center overflow-hidden mb-4">
-                                <?php if (!empty($user['foto'])) { ?>
-                                    <img src="../poto/<?= $user['foto']; ?>" class="w-full h-full object-cover">
+                                <?php if (media_has_image($user['foto'])) { ?>
+                                    <img src="<?= htmlspecialchars(media_url($user['foto'], '../poto/', 'w_300,c_limit,q_auto')); ?>" loading="lazy" decoding="async" class="w-full h-full object-cover" alt="<?= htmlspecialchars($nama_lengkap); ?>">
                                 <?php } else { ?>
                                     <i class="fa-solid fa-user text-6xl text-gray-300"></i>
                                 <?php } ?>
@@ -82,7 +83,7 @@ $no_hp        = $user['no_hp'] ?? '';
                             </label>
                             <input type="file" id="foto" name="foto" class="hidden" accept="image/*">
                             
-                            <p class="text-xs text-gray-700 mt-3">Maksimal 2MB (JPG/PNG)</p>
+                            <p class="text-xs text-gray-700 mt-3">Maksimal 2MB (JPG/PNG/WEBP)</p>
                         </div>
                     </div>
                 </div>

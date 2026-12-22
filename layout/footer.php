@@ -13,7 +13,7 @@ $tahun = date('Y');
 
             <!-- Brand / Deskripsi -->
             <div class="md:col-span-2">
-                <a href="../index.php" class="flex items-center gap-2 mb-3">
+                <a href="../login.php" class="flex items-center gap-2 mb-3">
                     <span class="w-10 h-10 rounded-xl bg-primary text-white flex items-center justify-center shadow-sm">
                         <i class="fa-solid fa-droplet text-lg"></i>
                     </span>
@@ -50,7 +50,7 @@ $tahun = date('Y');
                 <h4 class="text-sm font-bold text-primary mb-3">Navigasi</h4>
                 <ul class="space-y-2 text-sm text-gray-500">
                     <li>
-                        <a href="../index.php" class="hover:text-primary transition inline-flex items-center gap-1.5">
+                        <a href="../login.php" class="hover:text-primary transition inline-flex items-center gap-1.5">
                             <i class="fa-solid fa-house text-[10px] text-secondary"></i> Beranda
                         </a>
                     </li>

@@ -1,6 +1,7 @@
 <?php
 session_start();
 include __DIR__ . '/../koneksi.php';
+require_once __DIR__ . '/../media_helper.php';
 
 if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
     header("location:../login.php?pesan=belum_login");
@@ -8,7 +9,24 @@ if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
 }
 
 $username = $_SESSION['username'];
-$id_user  = $_SESSION['id_user'];
+$id_user  = (int) $_SESSION['id_user'];
+
+// Sinkronisasi role terbaru dari DB jika pengajuan agent baru disetujui admin
+$q_role_now = mysqli_query($koneksi, "SELECT id_role FROM users WHERE id_user = '$id_user' LIMIT 1");
+if ($q_role_now && ($d_role_now = mysqli_fetch_assoc($q_role_now))) {
+    if ((string) $d_role_now['id_role'] === '2') {
+        $_SESSION['id_role'] = 2;
+        header("location:../agent/dashboard.php?pesan=upgrade_agent_berhasil");
+        exit();
+    }
+}
+
+// Ambil status pengajuan agent terbaru (jika ada)
+$q_agent_req = mysqli_query($koneksi, "SELECT status FROM agent_requests WHERE id_user = '$id_user' ORDER BY id_request DESC LIMIT 1");
+$agent_req_status = '';
+if ($q_agent_req && ($d_agent_req = mysqli_fetch_assoc($q_agent_req))) {
+    $agent_req_status = (string) $d_agent_req['status'];
+}
 ?>
 
 <!DOCTYPE html>
@@ -42,7 +60,7 @@ $id_user  = $_SESSION['id_user'];
             </div>
 
             <div class="z-10 md:w-1/2 flex justify-center mt-6 md:mt-0 relative">
-                <img src="http://localhost/pbl/poto/galon.png" class="w-56 md:w-96 object-contain drop-shadow-2xl" alt="Galon">
+                <img src="<?= htmlspecialchars(media_url(MEDIA_HERO_GALON_URL, '../poto/', 'w_800,c_limit,q_auto')); ?>" fetchpriority="high" decoding="async" class="w-56 md:w-96 object-contain drop-shadow-2xl" alt="Galon">
             </div>
             <div class="absolute top-0 right-0 w-64 h-64 bg-white/40 rounded-full blur-3xl -mr-20 -mt-20"></div>
             <div class="absolute bottom-0 left-0 w-40 h-40 bg-support/30 rounded-full blur-2xl -ml-10 -mb-10"></div>
@@ -82,9 +100,8 @@ $id_user  = $_SESSION['id_user'];
                             <?php if ($stok_habis): ?>
                                 <span class="absolute top-2 left-2 z-10 bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">Stok Habis</span>
                             <?php endif; ?>
-                            <!-- PERBAIKAN: Mengarah ke folder ../poto/ -->
-                            <?php if (!empty($row['img']) && is_string($row['img']) && strpos($row['img'], 'dummy') === false) { ?>
-                                <img src="../poto/<?= $row['img']; ?>" class="w-full h-full object-cover group-hover:scale-110 transition-transform" alt="<?= $row['name_product']; ?>">
+                            <?php if (media_has_image($row['img'])) { ?>
+                                <img src="<?= htmlspecialchars(media_url($row['img'], '../poto/', 'w_400,c_limit,q_auto')); ?>" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-110 transition-transform" alt="<?= htmlspecialchars($row['name_product']); ?>">
                             <?php } else { ?>
                                 <i class="fa-solid fa-droplet text-secondary text-4xl opacity-50 group-hover:scale-110 transition-transform"></i>
                             <?php } ?>
@@ -117,6 +134,47 @@ $id_user  = $_SESSION['id_user'];
                 
             </div> 
         </div> 
+
+        <!-- ================= CTA INGIN MENJADI AGENT ================= -->
+        <section class="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 md:p-7 mb-4 flex flex-col md:flex-row md:items-center justify-between gap-5">
+            <div class="flex items-start gap-4 min-w-0">
+                <div class="w-12 h-12 rounded-xl bg-blue-50 border border-blue-200 text-secondary flex items-center justify-center flex-shrink-0">
+                    <i class="fa-solid fa-store text-xl" aria-hidden="true"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2 mb-1">
+                        <h2 class="text-lg font-bold text-primary">Ingin Menjadi Agent?</h2>
+                        <?php if ($agent_req_status === 'PENDING'): ?>
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-amber-800 text-xs font-bold">
+                                <i class="fa-solid fa-clock" aria-hidden="true"></i> Menunggu Verifikasi
+                            </span>
+                        <?php elseif ($agent_req_status === 'REJECTED'): ?>
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-50 border border-red-300 text-red-800 text-xs font-bold">
+                                <i class="fa-solid fa-circle-xmark" aria-hidden="true"></i> Pengajuan Ditolak
+                            </span>
+                        <?php endif; ?>
+                    </div>
+                    <p class="text-sm text-gray-700 leading-relaxed">
+                        <?php if ($agent_req_status === 'PENDING'): ?>
+                            Pengajuan depot Anda sedang ditinjau oleh admin. Anda tetap dapat berbelanja seperti biasa selama proses verifikasi.
+                        <?php elseif ($agent_req_status === 'REJECTED'): ?>
+                            Pengajuan sebelumnya belum disetujui. Buka halaman pendaftaran untuk melihat catatan admin dan mengajukan ulang.
+                        <?php else: ?>
+                            Kelola produk air galon atau gas LPG dan terima pesanan langsung dari pelanggan melalui akun depot Anda.
+                        <?php endif; ?>
+                    </p>
+                </div>
+            </div>
+            <a href="daftar_agent.php" class="w-full md:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 bg-primary text-white px-5 py-3 rounded-xl font-bold text-sm hover:bg-secondary transition flex-shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary">
+                <?php if ($agent_req_status === 'PENDING'): ?>
+                    Lihat Status <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                <?php elseif ($agent_req_status === 'REJECTED'): ?>
+                    Ajukan Ulang <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                <?php else: ?>
+                    Daftar Jadi Agent <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                <?php endif; ?>
+            </a>
+        </section>
     </main>
 
     <!-- ================= POPUP LOGIN BERHASIL ================= -->

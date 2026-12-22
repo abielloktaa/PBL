@@ -4,7 +4,7 @@ include __DIR__ . '/../koneksi.php';
 
 // Proteksi Halaman Admin (Role 3)
 if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "3") {
-    header("location:../index.php?pesan=akses_ditolak");
+    header("location:../login.php?pesan=akses_ditolak");
     exit();
 }
 
@@ -39,8 +39,9 @@ if (isset($_POST['tambah_user'])) {
         if (mysqli_query($koneksi, $query)) {
             $pesan_sukses = true;
         } else {
+            error_log("Gagal menambah pengguna: " . mysqli_error($koneksi));
             $pesan_error = true;
-            $error_msg = "Gagal menambah pengguna: " . mysqli_error($koneksi);
+            $error_msg = "Gagal menambah pengguna. Silakan coba lagi.";
         }
     }
 }
@@ -85,8 +86,9 @@ if (isset($_POST['edit_user'])) {
     if (mysqli_query($koneksi, $query)) {
         $pesan_sukses = true;
     } else {
+        error_log("Gagal mengupdate pengguna: " . mysqli_error($koneksi));
         $pesan_error = true;
-        $error_msg = "Gagal mengupdate pengguna: " . mysqli_error($koneksi);
+        $error_msg = "Gagal mengupdate pengguna. Silakan coba lagi.";
     }
 }
 
@@ -98,7 +100,7 @@ if (isset($_GET['hapus'])) {
     
     // Cegah admin menghapus akunnya sendiri
     if ($id_hapus == $_SESSION['id_user']) {
-        echo "<script>alert('Anda tidak bisa menghapus akun Anda sendiri!'); window.location='users.php';</script>";
+        echo "<script>alert('Anda tidak bisa menghapus akun Anda sendiri!'); window.location='datauser.php';</script>";
     } else {
 
         mysqli_query($koneksi, "DELETE FROM history WHERE id_user = '$id_hapus'");
@@ -107,9 +109,10 @@ if (isset($_GET['hapus'])) {
         
         $hapus = mysqli_query($koneksi, "DELETE FROM users WHERE id_user = '$id_hapus'");
         if ($hapus) {
-            echo "<script>alert('Data pengguna berhasil dihapus!'); window.location='users.php';</script>";
+            echo "<script>alert('Data pengguna berhasil dihapus!'); window.location='datauser.php';</script>";
         } else {
-            echo "<script>alert('Gagal menghapus pengguna: " . mysqli_error($koneksi) . "');</script>";
+            error_log("Gagal menghapus pengguna #$id_hapus: " . mysqli_error($koneksi));
+            echo "<script>alert('Gagal menghapus pengguna. Silakan coba lagi.'); window.location='datauser.php';</script>";
         }
     }
 }
@@ -372,7 +375,7 @@ if (isset($_GET['hapus'])) {
 
         function openHapusModal(idUser, username) {
             document.getElementById('namaHapus').innerText = username;
-            document.getElementById('btnHapusPesanan').href = 'users.php?hapus=' + idUser;
+            document.getElementById('btnHapusPesanan').href = 'datauser.php?hapus=' + idUser;
             
             const modal = document.getElementById('hapusModal');
             modal.classList.remove('hidden');

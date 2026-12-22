@@ -1,9 +1,10 @@
 <?php
 session_start();
 include __DIR__ . '/../koneksi.php';
+require_once __DIR__ . '/../media_helper.php';
 
 if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
-    header("location:../index.php?pesan=akses_ditolak");
+    header("location:../login.php?pesan=akses_ditolak");
     exit();
 }
 
@@ -56,8 +57,8 @@ $result_produk = mysqli_query($koneksi, $query_produk);
             <div class="px-6 md:px-10 pb-8 relative flex flex-col md:flex-row items-center md:items-end gap-5">
                 <!-- Foto Profil Depot -->
                 <div class="w-28 h-28 md:w-32 md:h-32 rounded-full bg-white border-4 border-white shadow-lg -mt-14 flex items-center justify-center overflow-hidden z-10 relative">
-                    <?php if (!empty($agent['foto']) && strpos($agent['foto'], 'dummy') === false) { ?>
-                        <img src="../poto/<?= $agent['foto']; ?>" class="w-full h-full object-cover">
+                    <?php if (media_has_image($agent['foto'])) { ?>
+                        <img src="<?= htmlspecialchars(media_url($agent['foto'], '../poto/', 'w_300,c_limit,q_auto')); ?>" loading="lazy" decoding="async" class="w-full h-full object-cover" alt="<?= htmlspecialchars($agent['username']); ?>">
                     <?php } else { ?>
                         <i class="fa-solid fa-store text-6xl text-gray-300"></i>
                     <?php } ?>
@@ -104,8 +105,8 @@ $result_produk = mysqli_query($koneksi, $query_produk);
                     <?php if ($stok_habis): ?>
                         <span class="absolute top-2 left-2 z-10 bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">Stok Habis</span>
                     <?php endif; ?>
-                    <?php if (!empty($row['img']) && strpos($row['img'], 'dummy') === false && strpos($row['img'], 'img_produk') !== false) { ?>
-                        <img src="../agent/<?= $row['img']; ?>" class="w-full h-full object-cover group-hover:scale-110 transition-transform" alt="<?= $row['name_product']; ?>">
+                    <?php if (media_has_image($row['img'])) { ?>
+                        <img src="<?= htmlspecialchars(media_url($row['img'], '../poto/', 'w_400,c_limit,q_auto')); ?>" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-110 transition-transform" alt="<?= htmlspecialchars($row['name_product']); ?>">
                     <?php } else { ?>
                         <i class="fa-solid fa-droplet text-secondary text-4xl opacity-50 group-hover:scale-110 transition-transform"></i>
                     <?php } ?>

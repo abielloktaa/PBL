@@ -1,6 +1,8 @@
 <?php
 session_start();
 include __DIR__ . '/../koneksi.php';
+require_once __DIR__ . '/../media_helper.php';
+require_once __DIR__ . '/../midtrans_config.php';
 
 if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
     header("location:../login.php?pesan=belum_login");
@@ -8,9 +10,72 @@ if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
 }
 
 $id_user = $_SESSION['id_user'];
-$id_order = $_GET['id'] ?? 0;
+$id_order = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 
-$query_order = "SELECT o.*, u.username AS agent_name FROM orders o JOIN users u ON o.id_agent = u.id_user WHERE o.id_order = '$id_order' AND o.id_user = '$id_user'";
+if ($id_order <= 0) {
+    header("location:pesanan.php");
+    exit();
+}
+
+// ==========================================
+// PROSES BATALKAN PESANAN + RESTOCK
+// ==========================================
+$alert_type = '';
+$alert_msg  = '';
+
+if (isset($_POST['batalkan_pesanan'])) {
+    // Pastikan pesanan benar-benar milik user yang sedang login
+    $q_status = mysqli_query($koneksi, "
+        SELECT od.status 
+        FROM orders o
+        JOIN order_detail od ON o.id_order = od.id_order
+        WHERE o.id_order = '$id_order' AND o.id_user = '$id_user'
+        LIMIT 1
+    ");
+    $d_status = mysqli_fetch_assoc($q_status);
+    $status_sekarang = $d_status['status'] ?? '';
+
+    if ($d_status && ($status_sekarang === 'GAGAL' || $status_sekarang === 'MENUNGGU PEMBAYARAN')) {
+        // Kembalikan stok produk
+        $q_items = mysqli_query($koneksi, "
+            SELECT id_product, quantity_item 
+            FROM order_detail 
+            WHERE id_order = '$id_order'
+        ");
+        while ($item = mysqli_fetch_assoc($q_items)) {
+            $id_prod  = (int)$item['id_product'];
+            $qty_item = (int)$item['quantity_item'];
+
+            if ($id_prod > 0 && $qty_item > 0) {
+                mysqli_query($koneksi, "
+                    UPDATE product 
+                    SET stock = stock + $qty_item 
+                    WHERE id_product = '$id_prod'
+                ");
+            }
+        }
+
+        mysqli_query($koneksi, "DELETE FROM history WHERE id_order = '$id_order'");
+        mysqli_query($koneksi, "DELETE FROM order_detail WHERE id_order = '$id_order'");
+        mysqli_query($koneksi, "DELETE FROM orders WHERE id_order = '$id_order' AND id_user = '$id_user'");
+
+        $_SESSION['alert_type'] = 'success';
+        $_SESSION['alert_msg']  = 'Pesanan berhasil dibatalkan dan stok produk telah dikembalikan.';
+        header("location:pesanan.php");
+        exit();
+    } else {
+        $alert_type = 'error';
+        $alert_msg  = 'Pesanan tidak dapat dibatalkan (hanya status GAGAL / MENUNGGU PEMBAYARAN).';
+    }
+}
+
+// ==========================================
+// AMBIL DATA PESANAN
+// ==========================================
+$query_order = "SELECT o.*, u.username AS agent_name 
+                FROM orders o 
+                JOIN users u ON o.id_agent = u.id_user 
+                WHERE o.id_order = '$id_order' AND o.id_user = '$id_user'";
 $result_order = mysqli_query($koneksi, $query_order);
 $order = mysqli_fetch_assoc($result_order);
 
@@ -21,6 +86,9 @@ $q_cek_status = mysqli_query($koneksi, "SELECT status, snap_token FROM order_det
 $d_status = mysqli_fetch_assoc($q_cek_status);
 $status_pesanan = $d_status['status'] ?? 'MENUNGGU PEMBAYARAN';
 $snap_token = $d_status['snap_token'] ?? '';
+
+// Tentukan apakah bisa dibatalkan
+$bisa_dibatalkan = ($status_pesanan === 'GAGAL' || $status_pesanan === 'MENUNGGU PEMBAYARAN');
 ?>
 
 <!DOCTYPE html>
@@ -30,7 +98,7 @@ $snap_token = $d_status['snap_token'] ?? '';
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Detail Pesanan #ORD-<?= $order['id_order']; ?> - GalonKu</title>
     <?php include '../layout/assets.php'; ?>
-    <script type="text/javascript" src="https://app.sandbox.midtrans.com/snap/snap.js" data-client-key="SB-Mid-client-xxxxxx"></script>
+    <script type="text/javascript" src="https://app.sandbox.midtrans.com/snap/snap.js" data-client-key="<?= htmlspecialchars(MIDTRANS_CLIENT_KEY); ?>"></script>
 </head>
 <body class="font-sans antialiased bg-surface flex flex-col min-h-screen">
 
@@ -89,8 +157,8 @@ $snap_token = $d_status['snap_token'] ?? '';
                     <div class="flex items-center justify-between">
                         <div class="flex items-center gap-4">
                             <div class="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center overflow-hidden border border-gray-200">
-                                <?php if (!empty($item['img']) && is_string($item['img']) && strpos($item['img'], 'dummy') === false): ?>
-                                    <img src="../poto/<?= $item['img']; ?>" class="w-full h-full object-cover">
+                                <?php if (media_has_image($item['img'])): ?>
+                                    <img src="<?= htmlspecialchars(media_url($item['img'], '../poto/', 'w_200,c_limit,q_auto')); ?>" loading="lazy" decoding="async" class="w-full h-full object-cover" alt="<?= htmlspecialchars($item['name_product']); ?>">
                                 <?php else: ?>
                                     <i class="fa-solid fa-droplet text-secondary"></i>
                                 <?php endif; ?>
@@ -116,12 +184,83 @@ $snap_token = $d_status['snap_token'] ?? '';
                     </div>
                 </div>
 
+                <!-- TOMBOL BATALKAN PESANAN -->
+                <?php if ($bisa_dibatalkan): ?>
+                <div class="mt-8 pt-6 border-t-2 border-gray-200">
+                    <button type="button" onclick="openBatalModal()"
+                            class="w-full bg-red-50 text-red-600 border-2 border-red-200 py-3.5 rounded-xl font-bold hover:bg-red-100 transition shadow-sm flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-ban"></i> Batalkan Pesanan
+                    </button>
+                    <p class="text-xs text-gray-400 text-center mt-2">
+                        Stok produk akan otomatis dikembalikan ke katalog setelah pesanan dibatalkan.
+                    </p>
+                </div>
+                <?php endif; ?>
+
             </div>
         </div>
 
     </main>
 
-    <!-- ================= POPUP MODAL PEMBAYARAN BERHASIL ================= -->
+    <!-- MODAL KONFIRMASI BATALKAN PESANAN -->
+    <div id="batalModal" class="fixed inset-0 z-[100] hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4 transition-opacity duration-300">
+        <div class="bg-white rounded-[2rem] p-8 max-w-sm w-full text-center relative overflow-hidden shadow-2xl">
+            <div class="absolute top-0 left-0 w-full h-24 bg-gradient-to-br from-[#EBF4FF] to-[#D9E8FF]"></div>
+
+            <div class="relative z-10 pt-4">
+                <div class="w-20 h-20 mx-auto bg-white rounded-full shadow-md flex items-center justify-center mb-4 border-4 border-white">
+                    <i class="fa-solid fa-triangle-exclamation text-4xl text-red-500 animate-bounce"></i>
+                </div>
+
+                <h2 class="text-2xl font-extrabold text-primary mb-2">Batalkan Pesanan?</h2>
+                <p class="text-sm text-gray-500 mb-6">
+                    Pesanan <span class="font-bold text-primary">#ORD-<?= $order['id_order']; ?></span> akan dihapus permanen dan <span class="font-bold text-green-600">stok produk dikembalikan</span> ke katalog.
+                </p>
+
+                <form method="POST" class="flex flex-col gap-2.5">
+                    <button type="submit" name="batalkan_pesanan"
+                            class="w-full bg-red-600 text-white py-3 rounded-xl font-bold hover:bg-red-700 transition shadow-md">
+                        Iya, Batalkan Pesanan
+                    </button>
+                    <button type="button" onclick="closeBatalModal()"
+                            class="w-full bg-gray-100 text-gray-600 py-3 rounded-xl font-bold hover:bg-gray-200 transition">
+                        Tidak, Kembali
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- POPUP ALERT -->
+    <?php if ($alert_msg !== ''): ?>
+    <div id="alertModal" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 transition-opacity duration-300">
+        <div class="bg-white rounded-[2rem] p-8 max-w-sm w-full text-center relative overflow-hidden shadow-2xl">
+            <div class="absolute top-0 left-0 w-full h-24 bg-gradient-to-br from-[#EBF4FF] to-[#D9E8FF]"></div>
+
+            <div class="relative z-10 pt-4">
+                <div class="w-20 h-20 mx-auto bg-white rounded-full shadow-md flex items-center justify-center mb-4 border-4 border-white">
+                    <?php if ($alert_type === 'success'): ?>
+                        <i class="fa-solid fa-circle-check text-4xl text-secondary animate-bounce"></i>
+                    <?php else: ?>
+                        <i class="fa-solid fa-circle-exclamation text-4xl text-red-500 animate-bounce"></i>
+                    <?php endif; ?>
+                </div>
+                <h2 class="text-2xl font-extrabold text-primary mb-2">
+                    <?= $alert_type === 'success' ? 'Berhasil!' : 'Gagal!'; ?>
+                </h2>
+                <p class="text-sm text-gray-500 mb-6">
+                    <?= htmlspecialchars($alert_msg); ?>
+                </p>
+                <button onclick="document.getElementById('alertModal').style.display='none'"
+                        class="w-full bg-primary text-white py-3 rounded-xl font-bold hover:bg-secondary transition shadow-md">
+                    Oke, Mengerti
+                </button>
+            </div>
+        </div>
+    </div>
+    <?php endif; ?>
+
+    <!-- POPUP MODAL PEMBAYARAN BERHASIL -->
     <div id="suksesBayarModal" class="fixed inset-0 z-[100] hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4 transition-opacity duration-300">
         <div class="bg-white rounded-[2rem] p-8 max-w-sm w-full text-center relative overflow-hidden shadow-2xl">
             <div class="absolute top-0 left-0 w-full h-24 bg-gradient-to-br from-[#EBF4FF] to-[#D9E8FF]"></div>
@@ -143,7 +282,7 @@ $snap_token = $d_status['snap_token'] ?? '';
         </div>
     </div>
 
-    <!-- ================= POPUP MODAL PEMBAYARAN GAGAL ================= -->
+    <!-- POPUP MODAL PEMBAYARAN GAGAL -->
     <div id="gagalBayarModal" class="fixed inset-0 z-[100] hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4 transition-opacity duration-300">
         <div class="bg-white rounded-[2rem] p-8 max-w-sm w-full text-center relative overflow-hidden shadow-2xl">
             <div class="absolute top-0 left-0 w-full h-24 bg-gradient-to-br from-[#EBF4FF] to-[#D9E8FF]"></div>
@@ -166,6 +305,16 @@ $snap_token = $d_status['snap_token'] ?? '';
     </div>
 
     <script>
+        function openBatalModal() {
+            const m = document.getElementById('batalModal');
+            if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+        }
+
+        function closeBatalModal() {
+            const m = document.getElementById('batalModal');
+            if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+        }
+
         function updateStatusPesanan(idOrder, statusBaru, callback) {
             const formData = new FormData();
             formData.append('id_order', idOrder);
@@ -231,6 +380,10 @@ $snap_token = $d_status['snap_token'] ?? '';
                     });
                 }
             });
+        });
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') closeBatalModal();
         });
     </script>
 

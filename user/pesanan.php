@@ -1,9 +1,15 @@
 <?php
 session_start();
-include __DIR__ . '/../koneksi.php'; 
+include __DIR__ . '/../koneksi.php';
+require_once __DIR__ . '/../media_helper.php';
+
+// Jika menggunakan PHPMailer via Composer (opsional, aktifkan jika sudah install)
+// require_once __DIR__ . '/../vendor/autoload.php';
+// use PHPMailer\PHPMailer\PHPMailer;
+// use PHPMailer\PHPMailer\Exception;
 
 if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
-    header("location:../index.php?pesan=akses_ditolak");
+    header("location:../login.php?pesan=akses_ditolak");
     exit();
 }
 
@@ -17,6 +23,59 @@ $limit = 4;
 $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
 if ($page < 1) $page = 1;
 $offset = ($page - 1) * $limit;
+
+// ==========================================
+// FUNGSI KIRIM EMAIL KE AGENT
+// ==========================================
+function kirimEmailTiketAgent($email_agent, $nama_agent, $nama_user, $id_order, $subjek, $pesan, $token_tiket) {
+    if (empty($email_agent) || !filter_var($email_agent, FILTER_VALIDATE_EMAIL)) {
+        return false;
+    }
+
+    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+    $app_dir = rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/pbl/user/pesanan.php')), '/\\');
+    $link_chat = $scheme . '://' . $host . $app_dir . '/agent/balasticket.php?token=' . urlencode($token_tiket);
+    $judul_email = "[GalonKu] Tiket Baru #ORD-$id_order - $subjek";
+
+    $isi_email = "
+    <div style='font-family: Arial, sans-serif; max-width: 600px; margin: auto; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden;'>
+        <div style='background-color: #0A3D7A; color: white; padding: 20px; text-align: center;'>
+            <h2 style='margin: 0;'>Tiket Baru Masuk</h2>
+            <p style='margin: 5px 0 0; font-size: 13px; color: #cbd5e1;'>GalonKu - Sistem Tiket Agent</p>
+        </div>
+        <div style='padding: 24px; background: #f9fafb; color: #374151; font-size: 14px; line-height: 1.6;'>
+            <p>Halo <strong>" . htmlspecialchars($nama_agent) . "</strong>,</p>
+            <p>Ada permintaan tiket baru dari pembeli terkait pesanan Anda:</p>
+            <table style='width: 100%; border-collapse: collapse; margin: 16px 0; background: #ffffff; border-radius: 8px; overflow: hidden;'>
+                <tr><td style='padding: 8px 12px; color: #6b7280; width: 35%;'>Pembeli</td><td style='padding: 8px 12px; font-weight: bold;'>" . htmlspecialchars($nama_user) . "</td></tr>
+                <tr><td style='padding: 8px 12px; color: #6b7280;'>No. Pesanan</td><td style='padding: 8px 12px; font-weight: bold;'>#ORD-$id_order</td></tr>
+                <tr><td style='padding: 8px 12px; color: #6b7280;'>Subjek</td><td style='padding: 8px 12px; font-weight: bold;'>" . htmlspecialchars($subjek) . "</td></tr>
+                <tr><td style='padding: 8px 12px; color: #6b7280; vertical-align: top;'>Pesan</td><td style='padding: 8px 12px;'>" . nl2br(htmlspecialchars($pesan)) . "</td></tr>
+            </table>
+            <p style='text-align: center; margin-top: 24px;'>
+                <a href='$link_chat' style='background-color: #0A3D7A; color: white; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; display: inline-block;'>
+                    Buka &amp; Balas Tiket
+                </a>
+            </p>
+            <p style='font-size: 12px; color: #9ca3af; margin-top: 24px; text-align: center;'>
+                Email otomatis dari sistem GalonKu. Jangan balas email ini langsung.
+            </p>
+        </div>
+    </div>";
+
+    $headers  = "MIME-Version: 1.0\r\n";
+    $headers .= "Content-type:text/html;charset=UTF-8\r\n";
+    $headers .= "From: GalonKu <no-reply@galonku.id>\r\n";
+
+    // Menggunakan mail() bawaan PHP.
+    // Untuk produksi, disarankan pakai PHPMailer + SMTP (Gmail/Mailtrap).
+    $sent = mail($email_agent, $judul_email, $isi_email, $headers);
+    if (!$sent) {
+        error_log("Gagal mengirim email tiket #$id_order ke $email_agent");
+    }
+    return $sent;
+}
 
 // ==========================================
 // PROSES BATAL / HAPUS PESANAN GAGAL + RESTOCK
@@ -42,7 +101,6 @@ if (isset($_GET['hapus_gagal'])) {
     }
 
     if ($boleh_hapus) {
-        // Kembalikan stok produk
         $q_items = mysqli_query($koneksi, "
             SELECT id_product, quantity_item 
             FROM order_detail 
@@ -83,7 +141,7 @@ $alert_msg  = $_SESSION['alert_msg']  ?? '';
 unset($_SESSION['alert_type'], $_SESSION['alert_msg']);
 
 // ==========================================
-// PROSES REQUEST TICKET (CHAT AGENT) DENGAN TOKEN ACak
+// PROSES REQUEST TICKET (CHAT AGENT) + EMAIL AGENT
 // ==========================================
 $ticket_message = '';
 $ticket_status  = '';
@@ -113,6 +171,18 @@ if (isset($_POST['request_ticket'])) {
         $d_agent = mysqli_fetch_assoc($q_agent);
         $id_agent = $d_agent['id_agent'] ?? null;
 
+        // Ambil email & nama agent dari tabel users
+        $email_agent = '';
+        $nama_agent  = 'Agent';
+        if ($id_agent) {
+            $q_uagent = mysqli_query($koneksi, "SELECT username, email FROM users WHERE id_user = '$id_agent' LIMIT 1");
+            $d_uagent = mysqli_fetch_assoc($q_uagent);
+            if ($d_uagent) {
+                $email_agent = trim($d_uagent['email'] ?? '');
+                $nama_agent  = $d_uagent['username'] ?? 'Agent';
+            }
+        }
+
         // Cek apakah sudah ada tiket aktif untuk order ini
         $q_cek = mysqli_query($koneksi, "
             SELECT id_ticket, ticket_token FROM tickets 
@@ -126,7 +196,6 @@ if (isset($_POST['request_ticket'])) {
         if ($tiket_aktif) {
             $token_redirect = $tiket_aktif['ticket_token'];
 
-            // Jika token lama kosong (data lama), buatkan token baru
             if (empty($token_redirect)) {
                 $token_baru = bin2hex(random_bytes(16));
                 $id_tkt_lama = (int)$tiket_aktif['id_ticket'];
@@ -141,7 +210,7 @@ if (isset($_POST['request_ticket'])) {
             $subjek_esc = mysqli_real_escape_string($koneksi, $subjek);
             $pesan_esc  = mysqli_real_escape_string($koneksi, $pesan);
             $id_agent_sql = $id_agent ? (int)$id_agent : 'NULL';
-            $ticket_token = bin2hex(random_bytes(16)); // token unik 32 karakter
+            $ticket_token = bin2hex(random_bytes(16));
 
             $insert = mysqli_query($koneksi, "
                 INSERT INTO tickets (ticket_token, id_order, id_user, id_agent, subject, message, status, created_at)
@@ -151,11 +220,15 @@ if (isset($_POST['request_ticket'])) {
             if ($insert) {
                 $new_ticket_id = mysqli_insert_id($koneksi);
 
-                // Simpan pesan awal ke ticket_messages juga
                 mysqli_query($koneksi, "
                     INSERT INTO ticket_messages (id_ticket, sender_role, sender_id, message, created_at)
                     VALUES ('$new_ticket_id', 'USER', '$id_user', '$pesan_esc', NOW())
                 ");
+
+                // KIRIM EMAIL KE AGENT
+                if (!empty($email_agent)) {
+                    kirimEmailTiketAgent($email_agent, $nama_agent, $username, $id_order_req, $subjek, $pesan, $ticket_token);
+                }
 
                 $ticket_status  = 'success';
                 $ticket_message = 'Tiket berhasil dibuat. Anda akan diarahkan ke ruang chat agent.';
@@ -188,7 +261,6 @@ if (isset($_POST['request_ticket'])) {
             <p class="text-sm text-gray-500">Pantau status pengiriman pesananmu di sini.</p>
         </div>
 
-        <!-- Notifikasi hasil request ticket -->
         <?php if ($ticket_message !== ''): ?>
             <div class="mb-5 px-4 py-3 rounded-xl text-sm font-semibold border
                 <?= $ticket_status === 'success' ? 'bg-green-50 text-green-700 border-green-200' : '' ?>
@@ -202,12 +274,10 @@ if (isset($_POST['request_ticket'])) {
             </div>
         <?php endif; ?>
 
-        <!-- Filter Pesanan -->
         <div class="bg-white rounded-2xl p-2 mb-6 shadow-sm flex gap-1 overflow-x-auto scrollbar-hide border-2 border-gray-200">
             <button class="px-6 py-2.5 rounded-xl bg-primary text-white text-sm font-bold whitespace-nowrap shadow-sm">Semua Pesanan</button>
         </div>
 
-        <!-- Daftar Pesanan -->
         <div class="space-y-4">
             <?php
             $query_count = "SELECT COUNT(id_order) AS total FROM orders WHERE id_user = '$id_user'";
@@ -261,7 +331,6 @@ if (isset($_POST['request_ticket'])) {
                 $bisa_dihapus = ($status_teratas === 'GAGAL' || $status_teratas === 'MENUNGGU PEMBAYARAN');
             ?>
 
-            <!-- Card Pesanan -->
             <div class="bg-white rounded-2xl shadow-sm border-2 border-gray-200 overflow-hidden hover:shadow-md transition-shadow">
                 <div class="bg-gray-50 p-4 md:p-5 flex flex-wrap justify-between items-center border-b-2 border-gray-200 gap-3">
                     <div>
@@ -288,8 +357,8 @@ if (isset($_POST['request_ticket'])) {
                     ?>
                     <div class="flex items-center gap-4 py-4 border-b border-gray-100 last:border-0">
                         <div class="w-16 h-16 bg-gray-50 rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden border border-gray-200">
-                            <?php if (!empty($detail['img']) && is_string($detail['img']) && strpos($detail['img'], 'dummy') === false) { ?>
-                                <img src="../poto/<?= $detail['img']; ?>" class="w-full h-full object-cover">
+                            <?php if (media_has_image($detail['img'])) { ?>
+                                <img src="<?= htmlspecialchars(media_url($detail['img'], '../poto/', 'w_200,c_limit,q_auto')); ?>" loading="lazy" decoding="async" class="w-full h-full object-cover" alt="<?= htmlspecialchars($detail['name_product']); ?>">
                             <?php } else { ?>
                                 <i class="fa-solid fa-droplet text-secondary text-2xl"></i>
                             <?php } ?>
@@ -334,7 +403,6 @@ if (isset($_POST['request_ticket'])) {
                             </a>
                         <?php elseif ($tiket_order && empty($tiket_order['ticket_token'])): ?>
                             <?php
-                            // Fallback jika tiket lama belum punya token
                             $token_fallback = bin2hex(random_bytes(16));
                             $id_tkt_fb = (int)$tiket_order['id_ticket'];
                             mysqli_query($koneksi, "UPDATE tickets SET ticket_token = '$token_fallback' WHERE id_ticket = '$id_tkt_fb'");
@@ -356,7 +424,6 @@ if (isset($_POST['request_ticket'])) {
             <?php } ?>
         </div>
 
-        <!-- PAGINATION -->
         <?php if ($total_pages > 1): ?>
         <div class="flex justify-center items-center gap-2 mt-8">
             <?php if ($page > 1): ?>

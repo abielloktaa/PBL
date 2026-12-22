@@ -1,10 +1,11 @@
 <?php
 session_start();
 include __DIR__ . '/../koneksi.php';
+require_once __DIR__ . '/../media_helper.php';
 require_once __DIR__ . '/../midtrans_config.php';
 
 if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
-    header("location:../index.php?pesan=akses_ditolak");
+    header("location:../login.php?pesan=akses_ditolak");
     exit();
 }
 
@@ -137,7 +138,8 @@ if (isset($_POST['proses_checkout'])) {
         $query_order = "INSERT INTO orders (order_date, total_price, id_user, id_agent, id_voucher, total_diskon) 
                         VALUES ('$tgl_order', '$total_akhir_db', '$id_user', '$id_agent', $id_voucher_db, '$diskon_db')";
         if (!mysqli_query($koneksi, $query_order)) {
-            throw new Exception('Gagal membuat pesanan: ' . mysqli_error($koneksi));
+            error_log('Gagal membuat pesanan: ' . mysqli_error($koneksi));
+            throw new Exception('Gagal membuat pesanan.');
         }
 
         $id_order_baru = mysqli_insert_id($koneksi);
@@ -225,8 +227,7 @@ if (isset($_POST['proses_checkout'])) {
     <title>Checkout - GalonKu</title>
     <?php include '../layout/assets.php'; ?>
     
-    <!-- GANTI DENGAN CLIENT KEY ASLI ANDA -->
-    <script type="text/javascript" src="https://app.sandbox.midtrans.com/snap/snap.js" data-client-key="SB-Mid-client-xxxxxx"></script> 
+    <script type="text/javascript" src="https://app.sandbox.midtrans.com/snap/snap.js" data-client-key="<?= htmlspecialchars(MIDTRANS_CLIENT_KEY); ?>"></script>
 </head>
 <body class="font-sans antialiased bg-surface flex flex-col min-h-screen">
 
@@ -249,12 +250,21 @@ if (isset($_POST['proses_checkout'])) {
                             $qty = $item['qty'];
                             $subtotal = $item['subtotal'];
                         ?>
-                        <div class="flex justify-between items-center text-sm">
-                            <div>
-                                <p class="font-bold text-primary"><?= htmlspecialchars($p['name_product']); ?></p>
-                                <p class="text-gray-500"><?= $qty; ?> x Rp <?= number_format($p['price'], 0, ',', '.'); ?></p>
+                        <div class="flex justify-between items-center text-sm gap-3">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden border border-gray-200">
+                                    <?php if (media_has_image($p['img'])): ?>
+                                        <img src="<?= htmlspecialchars(media_url($p['img'], '../poto/', 'w_200,c_limit,q_auto')); ?>" loading="lazy" decoding="async" class="w-full h-full object-cover" alt="<?= htmlspecialchars($p['name_product']); ?>">
+                                    <?php else: ?>
+                                        <i class="fa-solid fa-droplet text-secondary"></i>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="min-w-0">
+                                    <p class="font-bold text-primary truncate"><?= htmlspecialchars($p['name_product']); ?></p>
+                                    <p class="text-gray-500"><?= $qty; ?> x Rp <?= number_format($p['price'], 0, ',', '.'); ?></p>
+                                </div>
                             </div>
-                            <p class="font-bold text-primary">Rp <?= number_format($subtotal, 0, ',', '.'); ?></p>
+                            <p class="font-bold text-primary flex-shrink-0">Rp <?= number_format($subtotal, 0, ',', '.'); ?></p>
                         </div>
                         <?php endforeach; ?>
                     </div>

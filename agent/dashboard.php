@@ -4,7 +4,7 @@ include __DIR__ . '/../koneksi.php';
 
 // Proteksi Halaman untuk Role Agent (id_role = 2)
 if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "2") {
-    header("location:../index.php?pesan=akses_ditolak");
+    header("location:../login.php?pesan=akses_ditolak");
     exit();
 }
 
@@ -19,8 +19,10 @@ $q_baru = mysqli_query($koneksi, "SELECT COUNT(id_order) AS total FROM orders WH
 $d_baru = mysqli_fetch_assoc($q_baru);
 $total_pesanan = $d_baru['total'] ?? 0;
 
-// B. Pesanan Diproses 
-$pesanan_diproses = $total_pesanan; 
+// B. Pesanan Diproses (status aktif selain selesai/gagal)
+$q_diproses = mysqli_query($koneksi, "SELECT COUNT(DISTINCT o.id_order) AS total FROM orders o JOIN order_detail od ON o.id_order = od.id_order WHERE o.id_agent = '$id_user' AND od.status NOT IN ('SELESAI', 'GAGAL')");
+$d_diproses = mysqli_fetch_assoc($q_diproses);
+$pesanan_diproses = $d_diproses['total'] ?? 0;
 
 // C. Pengantaran Hari Ini (Pesanan yang tanggal ordernya hari ini)
 $tgl_hari_ini = date('Y-m-d');
@@ -168,6 +170,31 @@ $result_pesanan = mysqli_query($koneksi, $query_pesanan);
             </div>
         </div>
     </div>
+    <?php endif; ?>
+
+    <?php if (isset($_GET['pesan']) && $_GET['pesan'] == 'upgrade_agent_berhasil'): ?>
+    <div id="upgradeModal" role="dialog" aria-modal="true" aria-labelledby="upgradeTitle" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4">
+        <div class="bg-white rounded-2xl p-7 max-w-sm w-full text-center border border-gray-200 shadow-2xl">
+            <div class="w-16 h-16 mx-auto bg-green-50 border border-green-200 rounded-full flex items-center justify-center mb-4">
+                <i class="fa-solid fa-circle-check text-3xl text-green-700" aria-hidden="true"></i>
+            </div>
+            <h2 id="upgradeTitle" class="text-xl font-extrabold text-primary mb-2">Akun Agent Aktif</h2>
+            <p class="text-sm text-gray-700 mb-6 leading-relaxed">
+                Pengajuan Anda sudah disetujui admin. Sekarang Anda dapat mengelola produk dan pesanan masuk dari panel ini.
+            </p>
+            <button type="button" onclick="document.getElementById('upgradeModal').style.display='none'" class="w-full min-h-[44px] bg-primary text-white py-3 rounded-xl font-bold hover:bg-secondary transition">
+                Mulai Kelola Depot
+            </button>
+        </div>
+    </div>
+    <script>
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                const m = document.getElementById('upgradeModal');
+                if (m) m.style.display = 'none';
+            }
+        });
+    </script>
     <?php endif; ?>
 
     <!-- MOBILE BOTTOM NAV -->

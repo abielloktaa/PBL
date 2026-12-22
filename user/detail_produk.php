@@ -1,6 +1,7 @@
 <?php
 session_start();
 include __DIR__ . '/../koneksi.php';
+require_once __DIR__ . '/../media_helper.php';
 
 if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
     header("location:../login.php?pesan=belum_login");
@@ -56,8 +57,8 @@ $stok_habis = $stok_produk <= 0;
             <div class="flex flex-col md:flex-row">
                 
                 <div class="md:w-2/5 bg-gray-50 p-8 flex items-center justify-center min-h-[300px] border-b-2 md:border-b-0 md:border-r-2 border-gray-200">
-                    <?php if (!empty($produk['img']) && is_string($produk['img']) && strpos($produk['img'], 'dummy') === false) { ?>
-                        <img src="../poto/<?= $produk['img']; ?>" class="w-full h-full max-h-[300px] object-contain drop-shadow-lg" alt="<?= htmlspecialchars($produk['name_product']); ?>">
+                    <?php if (media_has_image($produk['img'])) { ?>
+                        <img src="<?= htmlspecialchars(media_url($produk['img'], '../poto/', 'w_800,c_limit,q_auto')); ?>" decoding="async" class="w-full h-full max-h-[300px] object-contain drop-shadow-lg" alt="<?= htmlspecialchars($produk['name_product']); ?>">
                     <?php } else { ?>
                         <i class="fa-solid fa-droplet text-8xl md:text-9xl text-secondary opacity-30"></i>
                     <?php } ?>

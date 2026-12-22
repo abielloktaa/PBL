@@ -1,8 +1,9 @@
 <?php
 session_start();
+require_once __DIR__ . '/../media_helper.php';
 
 if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "1") {
-    header("location:../index.php?pesan=akses_ditolak");
+    header("location:../login.php?pesan=akses_ditolak");
     exit();
 }
 
@@ -137,8 +138,8 @@ $offset = ($page - 1) * $limit;
                         <?php if ($stok_habis): ?>
                             <span class="absolute top-2 left-2 z-10 bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">Stok Habis</span>
                         <?php endif; ?>
-                        <?php if (!empty($row['img']) && is_string($row['img']) && strpos($row['img'], 'dummy') === false) { ?>
-                            <img src="../poto/<?= $row['img']; ?>" class="w-full h-full object-cover group-hover:scale-110 transition-transform" alt="<?= $row['name_product']; ?>">
+                        <?php if (media_has_image($row['img'])) { ?>
+                            <img src="<?= htmlspecialchars(media_url($row['img'], '../poto/', 'w_400,c_limit,q_auto')); ?>" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-110 transition-transform" alt="<?= htmlspecialchars($row['name_product']); ?>">
                         <?php } else { ?>
                             <i class="fa-solid fa-droplet text-secondary text-5xl opacity-50 group-hover:scale-110 transition-transform"></i>
                         <?php } ?>

@@ -6,18 +6,32 @@ require_once __DIR__ . '/../midtrans_config.php';
 $json_result = file_get_contents('php://input');
 $result = json_decode($json_result, true);
 
-if (!$result) {
+if (!$result || empty($result['order_id']) || empty($result['transaction_status'])) {
     http_response_code(400);
     exit("Notifikasi tidak valid");
 }
 
-$order_id_midtrans = $result['order_id']; // Formatnya: ORD-XX-TIMESTAMP
-$transaction_status = $result['transaction_status']; // capture, settlement, pending, deny, expire, cancel
-$fraud_status = $result['fraud_status'] ?? '';
+$order_id_midtrans = (string) $result['order_id']; // Formatnya: ORD-XX-TIMESTAMP
+$status_code       = (string) ($result['status_code'] ?? '');
+$gross_amount      = (string) ($result['gross_amount'] ?? '');
+$signature_key     = (string) ($result['signature_key'] ?? '');
+
+$expected_signature = hash('sha512', $order_id_midtrans . $status_code . $gross_amount . \Midtrans\Config::$serverKey);
+if ($signature_key === '' || !hash_equals($expected_signature, $signature_key)) {
+    http_response_code(403);
+    exit("Signature tidak valid");
+}
+
+$transaction_status = (string) $result['transaction_status']; // capture, settlement, pending, deny, expire, cancel
+$fraud_status = (string) ($result['fraud_status'] ?? '');
 
 // Ekstrak ID Order Asli (Ambil angka 'XX' dari 'ORD-XX-TIMESTAMP')
 $id_order_parts = explode('-', $order_id_midtrans);
-$id_order_asli = $id_order_parts[1];
+$id_order_asli = isset($id_order_parts[1]) ? (int) $id_order_parts[1] : 0;
+if ($id_order_asli <= 0) {
+    http_response_code(400);
+    exit("ID order tidak valid");
+}
 
 // Tentukan status baru berdasarkan notifikasi Midtrans
 $status_baru = 'MENUNGGU PEMBAYARAN'; // Default
@@ -46,7 +60,8 @@ if (mysqli_query($koneksi, $query_update)) {
     http_response_code(200);
     echo "Status pesanan #$id_order_asli berhasil diperbarui menjadi $status_baru";
 } else {
+    error_log("Midtrans webhook gagal update order #$id_order_asli: " . mysqli_error($koneksi));
     http_response_code(500);
-    echo "Gagal mengupdate database: " . mysqli_error($koneksi);
+    echo "Gagal mengupdate database";
 }
 ?>

@@ -1,14 +1,18 @@
 <?php
 session_start();
 include __DIR__ . '/../koneksi.php';
+require_once __DIR__ . '/../cloudinary_config.php';
+require_once __DIR__ . '/../media_helper.php';
 
 // Proteksi Halaman Agent
 if (!isset($_SESSION['username']) || $_SESSION['id_role'] != "2") {
-    header("location:../index.php?pesan=akses_ditolak");
+    header("location:../login.php?pesan=akses_ditolak");
     exit();
 }
 
 $id_user = $_SESSION['id_user'];
+$allowed_img_ext = ['jpg', 'jpeg', 'png', 'webp'];
+$max_img_bytes = 5 * 1024 * 1024; // 5MB
 
 // ==========================================
 // 1. PROSES TAMBAH PRODUK (CREATE)
@@ -17,31 +21,51 @@ if (isset($_POST['tambah_produk'])) {
     $nama_produk = mysqli_real_escape_string($koneksi, $_POST['nama_produk']);
     $harga       = $_POST['harga'];
     $stok        = max(0, (int)$_POST['stok']);
-    
-    $img_query = "NULL"; 
 
-    if (isset($_FILES['img']) && $_FILES['img']['error'] == 0) {
-        $ekstensi = strtolower(pathinfo($_FILES['img']['name'], PATHINFO_EXTENSION));
-        if (in_array($ekstensi, ['jpg', 'jpeg', 'png'])) {
-            $nama_file_baru = 'prod_' . $id_user . '_' . time() . '.' . $ekstensi;
-            $folder_tujuan = __DIR__ . '/../poto/';
-            
-            if (!is_dir($folder_tujuan)) mkdir($folder_tujuan, 0777, true);
-            
-            if (move_uploaded_file($_FILES['img']['tmp_name'], $folder_tujuan . $nama_file_baru)) {
-                $img_query = "'$nama_file_baru'";
-            }
+    $img_query = "NULL";
+    $img_public_id_query = "NULL";
+
+    if (isset($_FILES['img']) && $_FILES['img']['error'] !== UPLOAD_ERR_NO_FILE) {
+        if ($_FILES['img']['error'] !== UPLOAD_ERR_OK) {
+            echo "<script>alert('Gagal membaca file gambar produk. Silakan coba lagi.'); window.location='produk.php';</script>";
+            exit();
         }
+        $ekstensi = strtolower(pathinfo($_FILES['img']['name'], PATHINFO_EXTENSION));
+        if (!in_array($ekstensi, $allowed_img_ext, true)) {
+            echo "<script>alert('Format gambar tidak didukung. Gunakan JPG, JPEG, PNG, atau WEBP.'); window.location='produk.php';</script>";
+            exit();
+        }
+        if ($_FILES['img']['size'] > $max_img_bytes) {
+            echo "<script>alert('Ukuran gambar produk maksimal 5MB.'); window.location='produk.php';</script>";
+            exit();
+        }
+
+        $public_id_base = 'prod_' . $id_user . '_' . time() . '_' . bin2hex(random_bytes(3));
+        $upload = cloudinary_upload_webp($_FILES['img']['tmp_name'], 'pbl/products', $public_id_base);
+        if (!$upload['ok']) {
+            $err_js = json_encode($upload['error'] ?? 'Upload ke Cloudinary gagal.');
+            echo "<script>alert($err_js); window.location='produk.php';</script>";
+            exit();
+        }
+
+        $img_url_esc = mysqli_real_escape_string($koneksi, $upload['url']);
+        $img_pid_esc = mysqli_real_escape_string($koneksi, $upload['public_id']);
+        $img_query = "'$img_url_esc'";
+        $img_public_id_query = "'$img_pid_esc'";
     }
 
-    $query = "INSERT INTO product (id_agent, img, name_product, price, stock) 
-              VALUES ('$id_user', $img_query, '$nama_produk', '$harga', '$stok')";
-    
+    $query = "INSERT INTO product (id_agent, img, img_public_id, name_product, price, stock) 
+              VALUES ('$id_user', $img_query, $img_public_id_query, '$nama_produk', '$harga', '$stok')";
+
     if (mysqli_query($koneksi, $query)) {
         header("location: produk.php?pesan=tambah_berhasil");
         exit();
     } else {
-        echo "<script>alert('Gagal menambah produk: " . mysqli_error($koneksi) . "');</script>";
+        if ($img_public_id_query !== "NULL") {
+            cloudinary_destroy($upload['public_id']);
+        }
+        error_log("Gagal menambah produk: " . mysqli_error($koneksi));
+        echo "<script>alert('Gagal menambah produk. Silakan coba lagi.');</script>";
     }
 }
 
@@ -53,25 +77,39 @@ if (isset($_POST['edit_produk'])) {
     $nama_produk = mysqli_real_escape_string($koneksi, $_POST['nama_produk']);
     $harga       = $_POST['harga'];
     $stok        = max(0, (int)$_POST['stok']);
-    
-    $q_lama = mysqli_query($koneksi, "SELECT img FROM product WHERE id_product = '$id_produk'");
+
+    $q_lama = mysqli_query($koneksi, "SELECT img, img_public_id FROM product WHERE id_product = '$id_produk' AND id_agent = '$id_user'");
     $d_lama = mysqli_fetch_assoc($q_lama);
 
-    $update_img_query = ""; 
+    $update_img_query = "";
+    $new_upload = null;
 
-    if (isset($_FILES['img']) && $_FILES['img']['error'] == 0) {
-        $ekstensi = strtolower(pathinfo($_FILES['img']['name'], PATHINFO_EXTENSION));
-        if (in_array($ekstensi, ['jpg', 'jpeg', 'png'])) {
-            $nama_file_baru = 'prod_' . $id_user . '_' . time() . '.' . $ekstensi;
-            $folder_tujuan = __DIR__ . '/../poto/';
-            
-            if (move_uploaded_file($_FILES['img']['tmp_name'], $folder_tujuan . $nama_file_baru)) {
-                if (!empty($d_lama['img']) && !str_contains($d_lama['img'], 'dummy') && file_exists($folder_tujuan . $d_lama['img'])) {
-                    unlink($folder_tujuan . $d_lama['img']);
-                }
-                $update_img_query = ", img = '$nama_file_baru'";
-            }
+    if (isset($_FILES['img']) && $_FILES['img']['error'] !== UPLOAD_ERR_NO_FILE) {
+        if ($_FILES['img']['error'] !== UPLOAD_ERR_OK) {
+            echo "<script>alert('Gagal membaca file gambar produk. Silakan coba lagi.'); window.location='produk.php';</script>";
+            exit();
         }
+        $ekstensi = strtolower(pathinfo($_FILES['img']['name'], PATHINFO_EXTENSION));
+        if (!in_array($ekstensi, $allowed_img_ext, true)) {
+            echo "<script>alert('Format gambar tidak didukung. Gunakan JPG, JPEG, PNG, atau WEBP.'); window.location='produk.php';</script>";
+            exit();
+        }
+        if ($_FILES['img']['size'] > $max_img_bytes) {
+            echo "<script>alert('Ukuran gambar produk maksimal 5MB.'); window.location='produk.php';</script>";
+            exit();
+        }
+
+        $public_id_base = 'prod_' . $id_user . '_' . time() . '_' . bin2hex(random_bytes(3));
+        $new_upload = cloudinary_upload_webp($_FILES['img']['tmp_name'], 'pbl/products', $public_id_base);
+        if (!$new_upload['ok']) {
+            $err_js = json_encode($new_upload['error'] ?? 'Upload ke Cloudinary gagal.');
+            echo "<script>alert($err_js); window.location='produk.php';</script>";
+            exit();
+        }
+
+        $img_url_esc = mysqli_real_escape_string($koneksi, $new_upload['url']);
+        $img_pid_esc = mysqli_real_escape_string($koneksi, $new_upload['public_id']);
+        $update_img_query = ", img = '$img_url_esc', img_public_id = '$img_pid_esc'";
     }
 
     $query = "UPDATE product SET 
@@ -80,12 +118,19 @@ if (isset($_POST['edit_produk'])) {
                 stock = '$stok' 
                 $update_img_query 
               WHERE id_product = '$id_produk' AND id_agent = '$id_user'";
-    
+
     if (mysqli_query($koneksi, $query)) {
+        if ($new_upload !== null && !empty($d_lama['img_public_id'])) {
+            cloudinary_destroy($d_lama['img_public_id']);
+        }
         header("location: produk.php?pesan=edit_berhasil");
         exit();
     } else {
-        echo "<script>alert('Gagal mengupdate produk: " . mysqli_error($koneksi) . "');</script>";
+        if ($new_upload !== null) {
+            cloudinary_destroy($new_upload['public_id']);
+        }
+        error_log("Gagal mengupdate produk: " . mysqli_error($koneksi));
+        echo "<script>alert('Gagal mengupdate produk. Silakan coba lagi.');</script>";
     }
 }
 
@@ -94,16 +139,15 @@ if (isset($_POST['edit_produk'])) {
 // ==========================================
 if (isset($_GET['hapus'])) {
     $id_hapus = $_GET['hapus'];
-    
-    $q_lama = mysqli_query($koneksi, "SELECT img FROM product WHERE id_product = '$id_hapus'");
+
+    $q_lama = mysqli_query($koneksi, "SELECT img, img_public_id FROM product WHERE id_product = '$id_hapus' AND id_agent = '$id_user'");
     $d_lama = mysqli_fetch_assoc($q_lama);
-    
-    if (!empty($d_lama['img']) && !str_contains($d_lama['img'], 'dummy') && file_exists(__DIR__ . '/../poto/' . $d_lama['img'])) {
-        unlink(__DIR__ . '/../poto/' . $d_lama['img']);
-    }
 
     $query = "DELETE FROM product WHERE id_product = '$id_hapus' AND id_agent = '$id_user'";
     if (mysqli_query($koneksi, $query)) {
+        if (!empty($d_lama['img_public_id'])) {
+            cloudinary_destroy($d_lama['img_public_id']);
+        }
         header("location: produk.php?pesan=hapus_berhasil");
         exit();
     }
@@ -160,8 +204,8 @@ if (isset($_GET['hapus'])) {
                         <tr class="border-b hover:bg-gray-50">
                             <td class="p-4">
                                 <div class="w-16 h-16 bg-gray-100 rounded-lg overflow-hidden flex items-center justify-center border border-gray-200">
-                                    <?php if (!empty($row['img']) && !str_contains($row['img'], 'dummy')) { ?>
-                                        <img src="../poto/<?= $row['img']; ?>" class="w-full h-full object-cover">
+                                    <?php if (media_has_image($row['img'])) { ?>
+                                        <img src="<?= htmlspecialchars(media_url($row['img'], '../poto/', 'w_200,c_limit,q_auto')); ?>" loading="lazy" decoding="async" class="w-full h-full object-cover" alt="<?= htmlspecialchars($row['name_product']); ?>">
                                     <?php } else { ?>
                                         <i class="fa-solid fa-droplet text-secondary text-2xl"></i>
                                     <?php } ?>

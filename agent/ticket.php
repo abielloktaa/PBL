@@ -35,7 +35,7 @@ if (!$is_agent) {
                 <a href="../login.php" class="w-full bg-[#0A3D7A] text-white py-3 rounded-xl font-bold hover:bg-[#3770BF] transition shadow-md">
                     Ke Halaman Login
                 </a>
-                <a href="../index.php" class="w-full bg-gray-100 text-gray-600 py-3 rounded-xl font-bold hover:bg-gray-200 transition">
+                <a href="../login.php" class="w-full bg-gray-100 text-gray-600 py-3 rounded-xl font-bold hover:bg-gray-200 transition">
                     Kembali ke Beranda
                 </a>
             </div>
