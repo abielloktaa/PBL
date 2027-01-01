@@ -204,7 +204,7 @@ $total_gas = mysqli_fetch_assoc($result_gas)['total_gas'] ?? 0;
             if (mysqli_num_rows($result_riwayat) == 0) {
                 echo '<div class="bg-white p-8 rounded-2xl shadow-sm border-2 border-gray-200 text-center">
                         <i class="fa-solid fa-box-open text-4xl text-gray-300 mb-3"></i>
-                        <p class="text-gray-500 text-sm font-medium">Riwayat transaksi tidak ditemukan.</p>
+                        <p class="text-gray-500 text-sm font-medium">Belum ada riwayat transaksi.</p>
                       </div>';
             }
 
